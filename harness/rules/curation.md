@@ -26,7 +26,7 @@ Ask: **If a founder, researcher, or hiring/grant reviewer opens `sohaibali.me` o
    - Keep it readable in 10 seconds: 2-line bio, link row, 4 focus bullets, and **6 to 9 highest-signal projects** across Engineering and Research. When adding a major new repo, retire an older/weaker one from `github_readme: true` so the README stays sharp.
 2. **Pinned repos (`pinned_repos:` in `data/profile.yaml`, 6 max):**
    - Keep `pinned_repos:` aligned with Sohaib's top 6 public repos right now (typically a balanced 3 Research + 3 Engineering split, or shifting toward whatever he is actively pushing).
-   - Note: GitHub has no public API for pins; when `pinned_repos:` changes, remind Sohaib or update via his signed-in Chrome (`use-mac`) with approval.
+   - GitHub has no public API for pins. When `pinned_repos:` changes, update them directly in `vps-chrome` via the `vps-browser` skill (`autofill` MCP) if GitHub is signed in there (fallback: `use-mac` on Sohaib's MacBook Air, or note the exact 6 pins in the run summary if login/2FA is required).
 3. **Bio & Website:**
    - Sidebar website stays `https://sohaibali.me`; keep `person.github_bio` crisp and current.
 
