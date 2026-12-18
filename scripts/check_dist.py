@@ -17,7 +17,8 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
         "circle", "line", "path", "rect", "stop", "polyline", "polygon", "ellipse", "use"}
 REQUIRED = ["index.html", "engineering/index.html", "research/index.html", "notes/index.html", "exhibits/index.html",
             "404.html", "_redirects", "CNAME", ".nojekyll", "robots.txt", "sitemap.xml", "favicon.svg", "styles.css",
-            "app.js", "img/avatar.jpg", "img/wave.svg", "GITHUB_README.md"]
+            "app.js", "img/avatar.jpg", "img/wave.svg", "img/og.png", "fonts/geist.woff2",
+            "fonts/jetbrains-mono.woff2", "GITHUB_README.md"]
 REQUIRED_META = ["og:title", "og:description", "og:url", "og:image", "og:type", "twitter:card", "twitter:title",
                  "twitter:description", "twitter:image"]
 

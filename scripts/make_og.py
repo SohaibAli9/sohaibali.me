@@ -8,6 +8,7 @@ Usage: python3 scripts/make_og.py [--chromium /usr/bin/chromium]
 import argparse
 import html
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -27,19 +28,18 @@ def card_html(profile):
     return """<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="%s">
 <style>
-html,body{margin:0;width:1200px;height:630px;background:#121316;overflow:hidden}
-body{font-family:"Instrument Sans",sans-serif;color:#b8bac0;position:relative}
-.name{position:absolute;left:80px;top:92px;margin:0;font:760 148px/0.9 "Bricolage Grotesque",sans-serif;
- font-variation-settings:"opsz" 96,"wdth" 90;letter-spacing:-0.04em;color:#f1efe9}
-.tag{position:absolute;left:84px;top:270px;margin:0;font-size:34px;letter-spacing:-0.005em}
-.wave{position:absolute;left:0;right:0;top:350px;height:200px}
-.wave img{width:100%%;height:100%%}
-.dom{position:absolute;left:84px;bottom:46px;font:500 24px "JetBrains Mono",monospace;color:#80838b}
+html,body{width:1200px;height:630px;overflow:hidden;text-align:center}
+body{display:block;padding-top:90px}
+.name{font-size:148px}
+.tagline{font-size:32px}
+.wave{height:185px;margin:35px 0 25px}
+.dom{margin:0;font:500 22px var(--mono);color:var(--ink-3)}
 </style></head><body>
-<h1 class="name">%s</h1><p class="tag">%s</p>
-<div class="wave"><img src="wave.svg" alt=""></div>
+<h1 class="name">%s</h1><p class="tagline">%s</p>
+<div class="wave"><img class="wave-still" src="wave.svg" alt=""></div>
 <p class="dom">%s</p>
-</body></html>""" % (html.escape(build.FONTS), html.escape(person["name"]), tagline, html.escape(person["domain"]))
+</body></html>""" % (Path(build.PUBLIC, "styles.css").as_uri(), html.escape(person["name"]), tagline,
+                     html.escape(person["domain"]))
 
 
 def main():
@@ -52,7 +52,7 @@ def main():
         with open(os.path.join(tmp, "card.html"), "w", encoding="utf-8") as fh:
             fh.write(card_html(profile))
         with open(os.path.join(tmp, "wave.svg"), "w", encoding="utf-8") as fh:
-            fh.write(visuals.wave_svg(lines=44, samples=200))
+            fh.write(visuals.wave_svg())
         subprocess.run([args.chromium, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
                         "--allow-file-access-from-files", "--virtual-time-budget=5000", "--window-size=1200,630",
                         "--screenshot=%s" % out, "file://%s/card.html" % tmp],

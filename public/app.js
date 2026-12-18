@@ -44,36 +44,18 @@
 
   /* ---- Wave: keep waveY in lockstep with wave_y() in scripts/visuals.py -------------------- */
   var TAU = Math.PI * 2;
-  var SPECTRUM = [[0, "#6fb2ff"], [0.24, "#86dcf2"], [0.5, "#c9c3ea"], [0.74, "#f2b892"], [1, "#ee9a5f"]];
+  var SPECTRUM = [[0, "#7297b9"], [0.26, "#a7cbe3"], [0.5, "#cecbd3"], [0.74, "#e4c8a9"], [1, "#bf9269"]];
 
   function waveY(i, n, x, t, mx, my, ma) {
-    var u = i / (n - 1) - 0.5;
-    var env = 0.4 + 0.6 * Math.sin(Math.PI * x);
+    var u = 2 * i / (n - 1) - 1;
     var d = x - mx;
-    var g = Math.exp(-d * d / 0.018) * ma;
-    var center = 0.30 * Math.sin(TAU * 1.05 * x + 0.35 * t + 0.6) * env
-      + 0.12 * Math.sin(TAU * 2.1 * x - 0.5 * t + 1.9)
-      + g * my * 0.45;
-    var twist = Math.cos(TAU * 1.5 * x - 0.42 * t + 0.3 + g * 1.4);
-    var width = 1.0 * (0.45 + 0.55 * env);
-    var interference = 0.05 * Math.sin(TAU * 3.2 * x + 7.0 * u + 0.9 * t + g * 2.0);
-    return center + u * width * twist + interference * (0.4 + Math.abs(u));
-  }
-
-  function hexToRgb(hex) {
-    var v = parseInt(hex.slice(1), 16);
-    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-  }
-  function spectrumAt(p) {
-    for (var k = 1; k < SPECTRUM.length; k++) {
-      if (p <= SPECTRUM[k][0]) {
-        var a = SPECTRUM[k - 1], b = SPECTRUM[k];
-        var f = (p - a[0]) / (b[0] - a[0]);
-        var ca = hexToRgb(a[1]), cb = hexToRgb(b[1]);
-        return [0, 1, 2].map(function (j) { return Math.round(ca[j] + (cb[j] - ca[j]) * f); });
-      }
-    }
-    return hexToRgb(SPECTRUM[SPECTRUM.length - 1][1]);
+    var g = Math.exp(-d * d / 0.014) * ma;
+    var phase = TAU * x;
+    var center = 0.32 * Math.sin(2.7 * phase - 2.0 + 0.38 * Math.sin(0.31 * t))
+      - 0.08 * Math.sin(phase + 0.16 * t) + g * my * 0.1;
+    var fold = Math.cos(1.86 * phase + 0.75 + 0.48 * Math.sin(0.24 * t) + g * 0.45);
+    var ripple = 0.105 * Math.sin(3.2 * phase + 3.8 * u - 0.34 * t);
+    return center + 0.51 * u * fold + ripple;
   }
 
   function initWave() {
@@ -84,7 +66,7 @@
     if (!ctx) return;
 
     var W = 0, H = 0, dpr = 1, gradient = null;
-    var running = false, visible = true, raf = 0, start = 0, last = 0, clock = 0;
+    var running = false, visible = true, raf = 0, last = 0, clock = 0;
     var pointer = { x: 0.5, y: 0, a: 0, tx: 0.5, ty: 0, ta: 0 };
 
     function resize() {
@@ -97,21 +79,21 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       gradient = ctx.createLinearGradient(0, 0, W, 0);
       SPECTRUM.forEach(function (s) { gradient.addColorStop(s[0], s[1]); });
-      if (!running) draw(clock, 1);
+      if (!running) draw(clock);
     }
 
-    function draw(t, intro) {
-      var lines = W < 520 ? 30 : 44;
+    function draw(t) {
+      var lines = W < 520 ? 26 : 40;
       var samples = Math.min(260, Math.max(90, Math.round(W / 4)));
-      var scale = H * 0.5 * 0.9 * intro;
+      var scale = H * 0.44;
       var mid = H / 2;
       ctx.clearRect(0, 0, W, H);
       ctx.strokeStyle = gradient;
       ctx.lineJoin = "round";
       for (var i = 0; i < lines; i++) {
         var edge = Math.abs(i / (lines - 1) - 0.5) * 2;
-        ctx.globalAlpha = (0.22 + 0.78 * edge * edge) * Math.min(1, intro * 1.4);
-        ctx.lineWidth = edge > 0.92 ? 1.1 : 0.7;
+        ctx.globalAlpha = 0.35 + 0.42 * edge * edge;
+        ctx.lineWidth = 0.78;
         ctx.beginPath();
         for (var s = 0; s <= samples; s++) {
           var x = s / samples;
@@ -120,40 +102,17 @@
         }
         ctx.stroke();
       }
-      // Phase nodes: where the twist term crosses zero every line converges; mark them as lattice points.
-      ctx.globalAlpha = Math.min(1, intro);
-      for (var k = -2; k < 6; k++) {
-        var xn = (Math.PI / 2 + k * Math.PI + 0.42 * t - 0.3) / (TAU * 1.5);
-        if (xn < 0.03 || xn > 0.97) continue;
-        var yn = mid + waveY((lines - 1) / 2, lines, xn, t, pointer.x, pointer.y, pointer.a) * scale;
-        var c = spectrumAt(xn);
-        var rgb = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
-        ctx.fillStyle = rgb;
-        ctx.beginPath();
-        ctx.arc(xn * W, yn, 2.2, 0, TAU);
-        ctx.fill();
-        ctx.strokeStyle = rgb;
-        ctx.globalAlpha = 0.35 * Math.min(1, intro);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(xn * W, yn, 7, 0, TAU);
-        ctx.stroke();
-        ctx.globalAlpha = Math.min(1, intro);
-      }
       ctx.globalAlpha = 1;
     }
 
     function frame(now) {
-      if (!start) { start = now; last = now; }
       var dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       clock += dt;
       pointer.x += (pointer.tx - pointer.x) * 0.06;
       pointer.y += (pointer.ty - pointer.y) * 0.06;
       pointer.a += (pointer.ta - pointer.a) * 0.05;
-      var p = Math.min(1, (now - start) / 1800);
-      var intro = 1 - Math.pow(1 - p, 3);
-      draw(clock, intro);
+      draw(clock);
       raf = requestAnimationFrame(frame);
     }
 
@@ -161,7 +120,6 @@
       if (running || !visible || document.hidden || prefersReduced()) return;
       running = true;
       last = performance.now();
-      if (start) start = last - 1800;
       raf = requestAnimationFrame(frame);
     }
     function stop() {
@@ -180,14 +138,13 @@
       }
     }
 
-    window.addEventListener("pointermove", function (e) {
+    root.addEventListener("pointermove", function (e) {
       var rect = root.getBoundingClientRect();
-      var near = e.clientY > rect.top - 140 && e.clientY < rect.bottom + 140;
       pointer.tx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
       pointer.ty = Math.max(-1.2, Math.min(1.2, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
-      pointer.ta = near ? 1 : 0;
+      pointer.ta = 1;
     }, { passive: true });
-    document.documentElement.addEventListener("pointerleave", function () { pointer.ta = 0; });
+    root.addEventListener("pointerleave", function () { pointer.ta = 0; });
 
     if ("ResizeObserver" in window) new ResizeObserver(function () { if (root.classList.contains("is-live")) resize(); }).observe(root);
     else window.addEventListener("resize", resize);

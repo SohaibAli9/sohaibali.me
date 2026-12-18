@@ -6,8 +6,7 @@ person:
   handle: SohaibAli9
   domain: sohaibali.me
   url: https://sohaibali.me
-  tagline: AI Systems Engineer · Independent Researcher
-  subtagline: Founder at Olympus Labs · Lahore, Pakistan
+  tagline: Founder at Olympus Labs · Independent Researcher
   timezone: Asia/Karachi
   city: Lahore
   bio: >
@@ -36,11 +35,11 @@ focus_areas:
 pillars:
   engineering:
     title: Engineering
-    subtitle: Code-verified AI pipelines, MCP tools, and distributed backends.
+    subtitle: Applied AI, MCP tools, and backends.
     href: /engineering/
   research:
     title: Research
-    subtitle: Lean 4 formal proofs, QAOA finite-size bounds, and qLDPC codes.
+    subtitle: Lean 4 proofs, QAOA, and qLDPC codes.
     href: /research/
 
 engineering:
@@ -94,6 +93,7 @@ engineering:
     accent: "#a5b4fc"
 
   - slug: grounded-report-engine
+    exhibit_title: Grounded Report Engine
     title: grounded-report-engine
     blurb: "Document workbench that ties every filled number to a verified page, cell, or section."
     kind: Document AI · Provenance
@@ -110,6 +110,7 @@ engineering:
     accent: "#93c5fd"
 
   - slug: field-ticket-desk
+    exhibit_title: Field Ticket Desk
     title: field-ticket-desk
     blurb: "Dual-provider OCR and reconciliation for handwritten haul tickets: 0 wrong values in 420 fields."
     kind: OCR · Reconciliation
@@ -172,6 +173,7 @@ engineering:
 
 research:
   - slug: a59-qaoa-finite-size
+    exhibit_title: Finite-size bounds for QAOA
     title: Depth-one QAOA on Pure q-Spin Glasses
     blurb: "Certified finite-size bounds for depth-one QAOA on pure q-spin glasses (Open Quantum Problems A59)."
     venue: Open Quantum Problems · Entry A59
@@ -191,6 +193,7 @@ research:
     accent: "#f59e6c"
 
   - slug: math-research
+    exhibit_title: Formal proofs in Lean 4
     title: Formal Proofs & Disproofs in Lean 4
     blurb: "Lean 4 kernel-checked disproofs of Kourovka 20.52 and Lillo-Rosas 6.9, plus a proof of Kourovka 20.51."
     venue: Kourovka Notebook · Open Conjectures
@@ -268,15 +271,13 @@ production_highlights:
       Merged upstream fix in pingdotgg/t3code (#34621). Placed 223rd of 4,448 worldwide in
       HackerRank Orchestrate (Dec 2026), scoring 25.4/30 on Output CSV (winner: 25.5).
 
-# Order of the horizontal Exhibits strip on the home page (slugs from engineering/research).
+# Selected work, in order. Each slug needs a 16:10 PNG in public/img/exhibits/.
 exhibits:
   - fund-tax-check
   - a59-qaoa-finite-size
   - sba-deal-check
+  - field-ticket-desk
   - math-research
-  - doc-ai-eval-harness
-  - liftcert
-  - gerberview
   - grounded-report-engine
 
 pinned_repos:

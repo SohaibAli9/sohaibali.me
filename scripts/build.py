@@ -13,7 +13,6 @@ import os
 import re
 import shutil
 import sys
-from urllib.parse import urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -39,9 +38,6 @@ except ImportError:
 DIST = os.path.join(ROOT, "dist")
 PUBLIC = os.path.join(ROOT, "public")
 FORBIDDEN_DASHES = ("\u2013", "\u2014")
-FONTS = ("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800"
-         "&family=Instrument+Sans:ital,wght@0,400..600;1,400&family=JetBrains+Mono:wght@400;500&display=swap")
-
 
 # ---- Data -------------------------------------------------------------------------------------
 
@@ -94,19 +90,6 @@ def esc(value):
 def human_date(iso):
     d = dt.date.fromisoformat(iso)
     return "%d %s" % (d.day, d.strftime("%b %Y"))
-
-
-def short_host(url):
-    parsed = urlparse(url)
-    host = parsed.netloc.replace("www.", "")
-    if host == "github.com":
-        parts = [p for p in parsed.path.split("/") if p]
-        return "github / %s" % parts[-1] if parts else host
-    return host + (parsed.path.rstrip("/") if parsed.path not in ("", "/") else "")
-
-
-def is_external(url):
-    return url.startswith(("http://", "https://", "mailto:"))
 
 
 def all_projects(profile):
@@ -196,7 +179,7 @@ class Site:
 <meta name="description" content="{desc}">
 <meta name="author" content="{name}">
 <link rel="canonical" href="{canonical}">
-<meta name="theme-color" content="#121316">
+<meta name="theme-color" content="#101114">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{avatar}">
@@ -213,9 +196,7 @@ class Site:
 <meta name="twitter:description" content="{desc}">
 <meta name="twitter:image" content="{image}">
 <meta name="twitter:image:alt" content="{image_alt}">
-{extra_meta}<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{fonts}">
+{extra_meta}<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css?v={v}">
 <script type="application/ld+json">
 {ld}
@@ -224,7 +205,7 @@ class Site:
 </head>
 """.format(title=esc(title), desc=esc(description), name=esc(self.person["name"]), canonical=esc(canonical),
            avatar=esc(self.person["avatar"]), og_type=og_type, image=esc(image), image_meta=image_meta,
-           image_alt=esc(image_alt), card=card, extra_meta=extra_meta, fonts=esc(FONTS), v=v,
+           image_alt=esc(image_alt), card=card, extra_meta=extra_meta, v=v,
            ld=self.json_ld(extra_ld))
 
     def topbar(self, active):
@@ -249,21 +230,16 @@ class Site:
 
     def footer(self):
         links = self.person["links"]
-        shorts = " ".join('<a href="/%s">/%s</a>' % (esc(k), esc(k)) for k in self.p.get("shortlinks", {}))
         contact = [("Email", "mailto:" + links["email"]), ("GitHub", links["github"]),
                    ("LinkedIn", links["linkedin"]), ("ORCID", links["orcid"]), ("Olympus Labs", links["company"])]
         contact_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), l) for l, h in contact)
         return """<footer class="foot wrap">
-  <div class="foot-row">
-    <p class="foot-name">&#169; {year} {name}, {city}</p>
-    <ul class="foot-contact" aria-label="Contact">{contact}</ul>
-  </div>
-  <p class="foot-short"><span>Short links on {domain}:</span> {shorts}</p>
+  <p>&#169; {year} {name}</p>
+  <ul class="foot-contact" aria-label="Contact">{contact}</ul>
 </footer>
 </body>
 </html>
-""".format(year=self.today.year, name=esc(self.person["name"]), city=esc(self.person["city"]),
-           contact=contact_html, domain=esc(self.person["domain"]), shorts=shorts)
+""".format(year=self.today.year, name=esc(self.person["name"]), contact=contact_html)
 
     def page(self, path, active, title, description, main, body_class="", og_type="website",
              extra_ld=None, extra_meta="", lastmod=None):
@@ -282,38 +258,31 @@ class Site:
         item = self.projects[slug]
         return """<li class="ex">
   <a class="ex-link" href="{url}">
-    <div class="ex-media" style="--accent:{accent}">{svg}</div>
+    <img class="ex-media" src="/img/exhibits/{slug}.png" width="960" height="600" alt="" loading="lazy">
     <div class="ex-cap">
-      <{h} class="ex-title">{title}</{h}>
+      <{h} class="ex-title">{title}{out}</{h}>
       <p class="ex-blurb">{blurb}</p>
-      <span class="ex-host">{host}{out}</span>
     </div>
   </a>
-</li>""".format(url=esc(item["url"]), accent=esc(item.get("accent", "#9aa")), h=heading,
-                svg=visuals.exhibit_svg(slug, item.get("accent", "#9aa")), title=esc(item["title"]),
-                blurb=esc(item.get("blurb") or item.get("metrics", "")), host=esc(short_host(item["url"])),
-                out=icon("out"))
+</li>""".format(url=esc(item["url"]), slug=esc(slug), h=heading,
+                title=esc(item.get("exhibit_title", item["title"])),
+                blurb=esc(item["blurb"]), out=icon("out"))
 
     def entry(self, item, meta_html, links):
-        visual = ""
-        if visuals.has_visual(item["slug"]):
-            visual = ('<a class="entry-visual" href="%s" tabindex="-1" aria-hidden="true" style="--accent:%s">%s</a>'
-                      % (esc(item["url"]), esc(item.get("accent", "#9aa")),
-                         visuals.exhibit_svg(item["slug"], item.get("accent", "#9aa"))))
         link_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), l) for l, h in links)
-        return """<article class="entry{vis}" id="{slug}" style="--accent:{accent}">
-  <div class="entry-text">
+        return """<article class="entry" id="{slug}">
+  <div>
     <p class="entry-meta">{meta}</p>
     <h3 class="entry-title"><a href="{url}">{title}</a></h3>
-    <p class="entry-summary">{summary}</p>
-    <p class="entry-metrics">{metrics}</p>
     <ul class="entry-links">{links}</ul>
   </div>
-  {visual}
-</article>""".format(vis=" has-visual" if visual else "", slug=esc(item["slug"]),
-                     accent=esc(item.get("accent", "#9aa")), meta=meta_html, url=esc(item["url"]),
-                     title=esc(item["title"]), summary=esc(item["summary"]), metrics=esc(item.get("metrics", "")),
-                     links=link_html, visual=visual)
+  <div>
+    <p class="entry-summary">{summary}</p>
+    <p class="entry-metrics">{metrics}</p>
+  </div>
+</article>""".format(slug=esc(item["slug"]), meta=meta_html, url=esc(item["url"]),
+                     title=esc(item["title"]), summary=esc(item["summary"]), metrics=esc(item["metrics"]),
+                     links=link_html)
 
     def note_rows(self, notes):
         rows = []
@@ -332,22 +301,17 @@ class Site:
 
     def home(self):
         person, pillars = self.person, self.p["pillars"]
-        tagline = '<span class="dot" aria-hidden="true"></span>'.join(
-            "<span>%s</span>" % esc(part.strip()) for part in person["tagline"].split("·"))
-        sub = esc(person.get("subtagline", "")).replace(
+        tagline = esc(person["tagline"]).replace(
             "Olympus Labs", '<a href="%s">Olympus Labs</a>' % esc(person["links"]["company"]))
-        sub = sub.replace(" · ", ", ")
-        exhibits = [s for s in self.p.get("exhibits", []) if s in self.projects]
+        exhibits = self.p["exhibits"]
         cards = "\n".join(self.exhibit_card(s) for s in exhibits)
-        focus = "".join("<li>%s</li>" % esc(f) for f in self.p.get("focus_areas", []))
         main = """<section class="hero" aria-labelledby="hero-name">
   <h1 class="name" id="hero-name">{name}</h1>
   <p class="tagline">{tagline}</p>
-  <p class="subline">{sub}</p>
 </section>
 
 <div class="wave" data-wave aria-hidden="true">
-  <img class="wave-still" src="/img/wave.svg" alt="" width="1200" height="240" decoding="async">
+  <img class="wave-still" src="/img/wave.svg" alt="" width="1200" height="160" decoding="async">
   <canvas class="wave-live"></canvas>
 </div>
 
@@ -366,7 +330,7 @@ class Site:
 
 <section class="exhibits" data-carousel aria-roledescription="carousel" aria-labelledby="ex-heading">
   <div class="sec-head">
-    <h2 id="ex-heading">Exhibits</h2>
+    <h2 id="ex-heading">Selected work</h2>
     <div class="ex-controls">
       <button type="button" class="ctl" data-prev aria-label="Previous exhibit">{prev}</button>
       <button type="button" class="ctl" data-pause aria-pressed="false" aria-label="Pause exhibits">{pause}{play}</button>
@@ -379,12 +343,6 @@ class Site:
   </ul>
 </section>
 
-<section class="about" aria-labelledby="about-heading">
-  <h2 id="about-heading" class="about-heading">About</h2>
-  <p class="about-lede">{bio}</p>
-  <ul class="focus">{focus}</ul>
-</section>
-
 <section class="recent" aria-labelledby="notes-heading">
   <div class="sec-head">
     <h2 id="notes-heading">Notes</h2>
@@ -392,14 +350,14 @@ class Site:
   </div>
   {notes}
 </section>""".format(
-            name=esc(person["name"]), tagline=tagline, sub=sub,
+            name=esc(person["name"]), tagline=tagline,
             eng_href=pillars["engineering"]["href"], eng_title=esc(pillars["engineering"]["title"]),
             eng_sub=esc(pillars["engineering"]["subtitle"]), res_href=pillars["research"]["href"],
             res_title=esc(pillars["research"]["title"]), res_sub=esc(pillars["research"]["subtitle"]),
             arrow=icon("arrow"), prev=icon("prev"), pause=icon("pause"), play=icon("play"), next=icon("next"),
-            out=icon("out"), count=len(exhibits), cards=cards, bio=esc(person["bio"]), focus=focus,
+            out=icon("out"), count=len(exhibits), cards=cards,
             notes=self.note_rows(self.notes[:5]))
-        description = "%s. %s" % (person["tagline"].replace(" · ", ", "), person["bio"])
+        description = person["bio"]
         self.page("/", "home", "%s, AI systems engineer and researcher" % person["name"],
                   description[:300].rsplit(" ", 1)[0] if len(description) > 300 else description,
                   main, "is-home")
@@ -476,15 +434,15 @@ class Site:
                   "Independent research by %s: %s" % (self.person["name"], pill["subtitle"]), main, "is-res")
 
     def exhibits_page(self):
-        exhibits = [s for s in self.p.get("exhibits", []) if s in self.projects]
+        exhibits = self.p["exhibits"]
         main = """<header class="page-head">
-  <h1>Exhibits</h1>
+  <h1>Selected work</h1>
   <p>Shipped products and research results. Each one opens the live site or its repository.</p>
 </header>
 <ul class="ex-grid">
 {cards}
 </ul>""".format(cards="\n".join(self.exhibit_card(s, "h2") for s in exhibits))
-        self.page("/exhibits/", None, "Exhibits | %s" % self.person["name"],
+        self.page("/exhibits/", None, "Selected work | %s" % self.person["name"],
                   "Shipped products and research results by %s." % self.person["name"], main)
 
     def notes_pages(self):
