@@ -26,6 +26,37 @@ person:
     resume: https://olympuslabs.ink/resume.pdf
     email: sohaibali999@gmail.com
 
+# Opening monograph statement and interactive margin sidenotes (1..3).
+# Mark each referenced clause with {1:...}, {2:...}, {3:...}.
+opening:
+  statement: >
+    I build applied AI systems where {1:every model output is checked in code},
+    ship {2:open datasets with live MCP servers}, and prove
+    {3:bounds on open problems in Lean 4 and quantum optimization}.
+  sidenotes:
+    - lead: Checked in code.
+      text: >
+        [Field Ticket Desk](https://fieldtickets.olympuslabs.ink) held all 9 planted errors
+        and let 0 wrong values through across 420 handwritten fields. The
+        [eval harness](https://github.com/SohaibAli9/doc-ai-eval-harness) matched the best
+        single model at $3.26 instead of $11.91 per 1,000 regions.
+      commands: []
+    - lead: Open data, live MCP.
+      text: >
+        Fund Tax Check publishes a [CC0 dataset](https://github.com/SohaibAli9/fund-tax-check-data)
+        across 7 fund issuers. SBA Deal Check pairs FOIA lender data with an
+        [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp) in the Official MCP Registry.
+      commands: []
+    - lead: Proofs you can rerun.
+      text: >
+        Kourovka 20.52 is disproved in Lean 4 with zero `sorry`. The A59 bounds hold for
+        q = 3..20 and every n >= 1; the verifier first rejects 1,092 forged certificates.
+      commands:
+        - cmd: lake build Kourovka2052
+          url: https://github.com/SohaibAli9/math-research
+        - cmd: python3 -B checks/verify.py
+          url: https://github.com/SohaibAli9/a59-qaoa-finite-size
+
 focus_areas:
   - Applied AI pipelines, document intelligence, and deterministic verification harnesses
   - Live data products and remote MCP servers (tax, SBA lending, financial filings)
@@ -271,14 +302,33 @@ production_highlights:
       Merged upstream fix in pingdotgg/t3code (#34621). Placed 223rd of 4,448 worldwide in
       HackerRank Orchestrate (Dec 2026), scoring 25.4/30 on Output CSV (winner: 25.5).
 
-# Selected work, in order. Each slug needs a 16:10 PNG in public/img/exhibits/.
-exhibits:
-  - fund-tax-check
-  - a59-qaoa-finite-size
-  - sba-deal-check
-  - field-ticket-desk
-  - math-research
-  - grounded-report-engine
+# Curated homepage plates (cap at 4 or 6; eye-on-the-ball rule).
+# Regenerate any plate with: python3 scripts/prepare_plates.py <slug>
+plates:
+  - slug: fund-tax-check
+    kind: app
+    shape: wide
+    source_url: https://fundtaxcheck.com
+  - slug: a59-qaoa-finite-size
+    kind: paper
+    shape: narrow
+    source_pdf: /root/hobby/a59-qaoa-finite-size/manuscript/paper.pdf
+  - slug: math-research
+    kind: paper
+    shape: narrow
+    source_pdf: /root/hobby/math-research/results/kourovka-20-52/Kourovka.pdf
+  - slug: sba-deal-check
+    kind: app
+    shape: wide
+    source_url: https://sbadealcheck.com
+  - slug: field-ticket-desk
+    kind: app
+    shape: half
+    source_url: https://fieldtickets.olympuslabs.ink
+  - slug: grounded-report-engine
+    kind: app
+    shape: half
+    source_url: https://grounded-reports.olympuslabs.ink
 
 pinned_repos:
   - math-research

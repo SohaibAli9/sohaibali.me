@@ -1,22 +1,24 @@
-Read harness/README.md before doing anything in this repo.
+Read harness/README.md and harness/rules/curation.md before doing anything in this repo.
 
 # sohaibali-site (sohaibali.me)
 
-Personal website and GitHub profile sync repo for Sohaib Ali.
+Editorial monograph personal website and GitHub profile sync repo for Sohaib Ali.
 
 ## Architecture laws
-- **Single source of truth:** `data/profile.yaml` and `content/notes/*.md` drive both the static site (`dist/`) and the generated GitHub profile README (`dist/GITHUB_README.md` -> synced to `SohaibAli9/SohaibAli9/README.md`).
-- **Zero-framework static output:** `python3 scripts/build.py` outputs plain static HTML/CSS/JS + `_redirects` to `dist/` ready for Cloudflare Pages (or any static host). No heavy runtime or bundler required.
-- **No em dashes or en dashes:** Use plain punctuation (commas, colons, hyphens, periods) in all copy.
+- **100% single source of truth:** `data/profile.yaml` (including `opening`, `plates`, `engineering`, `research`, `production_highlights`, `pinned_repos`, `shortlinks`) and `content/notes/*.md` drive both the static site (`dist/`) and `dist/GITHUB_README.md` (synced to `SohaibAli9/SohaibAli9/README.md`).
+- **Eye-on-the-ball curation:** Follow `harness/rules/curation.md`. Keep the homepage and GitHub README curated for Sohaib's strongest current work rather than mechanically appending stale items.
+- **Zero-dependency static build:** `python3 scripts/build.py` runs with plain Python 3 (built-in `yamlite.py` fallback) and outputs `dist/` for GitHub Pages (`CNAME` = `sohaibali.me`, deployed via `.github/workflows/deploy.yml`).
+- **No em dashes or en dashes:** Enforced by `scripts/build.py` and `scripts/check_dist.py`.
 - **Keep private repos private:** Never expose unapproved private client repos or private local experiments unless explicitly listed in `data/profile.yaml`.
 
 ## How to run
 ```bash
-python3 scripts/build.py             # Build static site in dist/ and dist/GITHUB_README.md
-python3 scripts/check_dist.py        # Verify dist/ (HTML structure, meta, links, no en/em dashes)
-python3 scripts/sync_github.py       # Preview diff for SohaibAli9/SohaibAli9/README.md (--apply to push)
-python3 -m http.server -d dist 8765  # Local preview
+python3 scripts/build.py                         # Build dist/ (HTML, feed.xml, shortlinks, GITHUB_README.md)
+python3 scripts/check_dist.py                    # Validate links, fragments, XML, and zero en/em dashes
+python3 scripts/prepare_plates.py [slug]         # Regenerate plate WebPs from live URLs or PDFs
+python3 scripts/publish.py "Update message"      # Build, validate, commit/push sohaibali.me, sync GitHub README
+python3 -m http.server -d dist 8765              # Local preview
 ```
 
 ## Snapshot
-Current status and TODOs live in `harness/README.md`.
+Current status and routing live in `harness/README.md`.

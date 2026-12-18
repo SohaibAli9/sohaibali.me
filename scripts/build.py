@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Build sohaibali.me into dist/ and the GitHub profile README into dist/GITHUB_README.md.
+"""Build Direction 2 (editorial monograph) of sohaibali.me into dist/.
 
-Single source of truth: data/profile.yaml and content/notes/*.md.
-Runs on plain Python 3 (PyYAML is used when installed, scripts/yamlite.py otherwise).
+Reads the canonical content, read-only:
+  /root/hobby/sohaibali-site/data/profile.yaml
+  /root/hobby/sohaibali-site/content/notes/*.md
+Copies public/ (fonts, avatar, prepared plates, styles.css, app.js) and writes every page,
+shortlink stub, and deploy file. Plain Python 3; PyYAML is used when installed.
 """
 
 import datetime as dt
@@ -19,48 +22,46 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import mdlite  # noqa: E402
-import visuals  # noqa: E402
 import yamlite  # noqa: E402
 
 try:
-    if os.environ.get("SITE_NO_PYYAML"):
-        raise ImportError
     import yaml
 
-    def load_yaml(text):
-        return yaml.safe_load(text)
-
-    YAML_ENGINE = "PyYAML"
+    load_yaml = yaml.safe_load
 except ImportError:
     load_yaml = yamlite.load
-    YAML_ENGINE = "yamlite"
 
+CANON = os.environ.get("SITE_CANON", ROOT)
 DIST = os.path.join(ROOT, "dist")
 PUBLIC = os.path.join(ROOT, "public")
-FORBIDDEN_DASHES = ("\u2013", "\u2014")
+FORBIDDEN = ("\u2013", "\u2014")
+
+# Words that stay capitalised when a label is put into sentence case.
+PROPER = ("Open Quantum Problems", "Kourovka Notebook", "Lean 4", "Official MCP Registry", "Olympus Labs",
+          "Strategic Systems International", "Word", "PDF", "Python", "NumPy", "SciPy")
+
 
 # ---- Data -------------------------------------------------------------------------------------
 
 def tidy(value):
-    """Normalize YAML output: strip block-scalar newlines, turn dates into ISO strings."""
     if isinstance(value, dict):
         return {k: tidy(v) for k, v in value.items()}
     if isinstance(value, list):
         return [tidy(v) for v in value]
     if isinstance(value, str):
-        return value.strip()
+        return " ".join(value.split())
     if isinstance(value, (dt.date, dt.datetime)):
         return value.isoformat()[:10]
     return value
 
 
 def load_profile():
-    with open(os.path.join(ROOT, "data", "profile.yaml"), encoding="utf-8") as fh:
+    with open(os.path.join(CANON, "data", "profile.yaml"), encoding="utf-8") as fh:
         return tidy(load_yaml(fh.read()))
 
 
 def load_notes():
-    folder = os.path.join(ROOT, "content", "notes")
+    folder = os.path.join(CANON, "content", "notes")
     notes = []
     for name in sorted(os.listdir(folder)):
         if not name.endswith(".md"):
@@ -69,7 +70,7 @@ def load_notes():
             text = fh.read()
         match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)$", text, re.S)
         if not match:
-            raise SystemExit("note %s is missing YAML frontmatter" % name)
+            raise SystemExit("note %s is missing frontmatter" % name)
         meta = tidy(load_yaml(match.group(1))) or {}
         meta.setdefault("slug", name[:-3])
         meta.setdefault("tags", [])
@@ -81,95 +82,159 @@ def load_notes():
     return notes
 
 
-# ---- Helpers ----------------------------------------------------------------------------------
+# ---- Text helpers -----------------------------------------------------------------------------
 
 def esc(value):
     return html.escape(str(value), quote=True)
 
 
+def typo(text):
+    """Escape, then set plain-ASCII math and arrows as proper glyphs."""
+    t = esc(text)
+    t = re.sub(r"(?<=\w) ?&gt;= ?", " \u2265 ", t)
+    t = re.sub(r"(?<=\w) ?&lt;= ?", " \u2264 ", t)
+    t = t.replace(" -&gt; ", " \u2192 ").replace("-&gt;", "\u2192")
+    t = re.sub(r"(\d)\.\.(\d)", "\\1\u2026\\2", t)
+    t = re.sub(r"\^3\b", "\u00b3", t)
+    t = t.replace("&lt;100 ms", "under 100 ms")
+    return re.sub(r"\b(Lean|Problem|Problems|Entry|Kourovka) (\d)", "\\1\u00a0\\2", t)
+
+
+def sentence(label):
+    """'Live Product' -> 'Live product', keeping acronyms and the proper names in PROPER."""
+    keep = {}
+    for i, name in enumerate(PROPER):
+        token = "\x00%d\x00" % i
+        if name in label:
+            keep[token] = name
+            label = label.replace(name, token)
+    words = label.split(" ")
+    out = []
+    for i, w in enumerate(words):
+        core = w.strip("(),.:;")
+        if i and core and all(re.fullmatch(r"[A-Z]?[a-z]*", part) for part in core.split("-")):
+            w = w.lower()
+        out.append(w)
+    label = " ".join(out)
+    for token, name in keep.items():
+        label = label.replace(token, name)
+    return label
+
+
+def segments(label):
+    """Split a 'A · B · C' data string into sentence-case parts (never rendered with dots)."""
+    parts = [p.strip() for p in label.split("\u00b7") if p.strip()]
+    return [sentence(p) if i == 0 else sentence("x " + p)[2:] for i, p in enumerate(parts)]
+
+
+def joined(label):
+    parts = segments(label)
+    if not parts:
+        return ""
+    return ", ".join([parts[0]] + [p[:1].lower() + p[1:] if re.match(r"[A-Z][a-z]+\b", p) else p for p in parts[1:]])
+
+
+def inline_md(text):
+    """Render safe inline markdown ([label](url) and `code`) + typographic math glyphs."""
+    tokens = []
+
+    def stash(html_snippet):
+        key = "\x01%d\x01" % len(tokens)
+        tokens.append(html_snippet)
+        return key
+
+    s = re.sub(r"`([^`]+)`", lambda m: stash("<code>%s</code>" % esc(m.group(1))), str(text))
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+|/[^)\s]*|mailto:[^)\s]+)\)",
+               lambda m: stash('<a href="%s">%s</a>' % (esc(m.group(2)), typo(m.group(1)))), s)
+    s = typo(s)
+    for i, html_snippet in enumerate(tokens):
+        s = s.replace("\x01%d\x01" % i, html_snippet)
+    return s
+
+
+def rfc822_date(iso):
+    d = dt.date.fromisoformat(iso)
+    return d.strftime("%a, %d %b %Y 00:00:00 +0000")
+
+
+def first_clause(text):
+    m = re.match(r"(.+?[.;])(\s|$)", text)
+    return m.group(1).rstrip(";") + ("" if m.group(1).endswith(".") else ".") if m else text
+
+
+def host(url):
+    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+
+
 def human_date(iso):
     d = dt.date.fromisoformat(iso)
-    return "%d %s" % (d.day, d.strftime("%b %Y"))
+    return "%d %s %d" % (d.day, d.strftime("%B"), d.year)
 
 
-def all_projects(profile):
-    return {p["slug"]: p for p in profile.get("engineering", []) + profile.get("research", [])}
+def short_date(iso):
+    d = dt.date.fromisoformat(iso)
+    return "%s %02d" % (d.strftime("%b"), d.day)
 
 
-def icon(name):
-    paths = {
-        "arrow": '<path d="M4 12h15M13 6l6 6-6 6"/>',
-        "prev": '<path d="M20 12H5M11 6l-6 6 6 6"/>',
-        "next": '<path d="M4 12h15M13 6l6 6-6 6"/>',
-        "pause": '<path d="M9 6v12M15 6v12"/>',
-        "play": '<path d="M8 5.5v13l11-6.5z"/>',
-        "out": '<path d="M8 16L16 8M9 8h7v7"/>',
-    }
-    return ('<svg class="i i-%s" viewBox="0 0 24 24" aria-hidden="true" focusable="false">%s</svg>'
-            % (name, paths[name]))
-
+# ---- Site -------------------------------------------------------------------------------------
 
 class Site:
     def __init__(self, profile, notes):
         self.p = profile
-        self.person = profile["person"]
+        self.me = profile["person"]
+        self.links = self.me["links"]
         self.notes = notes
-        self.projects = all_projects(profile)
+        self.items = {x["slug"]: x for x in profile["engineering"] + profile["research"]}
         self.today = dt.date.today()
-        self.pages = []  # (path, lastmod)
-        self.asset_version = ""
-        self.has_og = os.path.exists(os.path.join(PUBLIC, "img", "og.png"))
-
-    # -- shared chrome --------------------------------------------------------------------------
+        self.pages = []
+        self.v = ""
 
     def url(self, path):
-        return self.person["url"].rstrip("/") + path
+        return self.me["url"].rstrip("/") + path
+
+    # -- chrome ---------------------------------------------------------------------------------
 
     def json_ld(self, extra=None):
-        person, links = self.person, self.person["links"]
+        me, links = self.me, self.links
         graph = [
             {
-                "@type": "Person",
-                "@id": self.url("/#person"),
-                "name": person["name"],
-                "url": person["url"],
-                "image": self.url(person["avatar"]),
-                "jobTitle": "AI Systems Engineer and Independent Researcher",
-                "description": person["bio"],
-                "email": "mailto:%s" % links["email"],
-                "address": {"@type": "PostalAddress", "addressLocality": person["city"],
-                            "addressCountry": "PK"},
+                "@type": "Person", "@id": self.url("/#person"), "name": me["name"], "url": me["url"],
+                "image": self.url(me["avatar"]), "jobTitle": "AI Systems Engineer and Independent Researcher",
+                "description": me["bio"], "email": "mailto:" + links["email"],
+                "address": {"@type": "PostalAddress", "addressLocality": me["city"], "addressCountry": "PK"},
                 "worksFor": {"@type": "Organization", "name": "Olympus Labs", "url": links["company"]},
-                "sameAs": [links[k] for k in ("github", "linkedin", "orcid", "company") if links.get(k)],
-                "knowsAbout": ["Applied AI systems", "Model Context Protocol", "Document intelligence",
-                               "Lean 4", "Formal verification", "QAOA", "Quantum error correction",
-                               "qLDPC codes"],
+                "sameAs": [links[k] for k in ("github", "linkedin", "orcid", "company")],
             },
-            {
-                "@type": "WebSite",
-                "@id": self.url("/#website"),
-                "name": person["name"],
-                "url": person["url"],
-                "inLanguage": "en",
-                "author": {"@id": self.url("/#person")},
-                "publisher": {"@id": self.url("/#person")},
-            },
+            {"@type": "WebSite", "@id": self.url("/#website"), "name": me["name"], "url": me["url"],
+             "inLanguage": "en", "author": {"@id": self.url("/#person")}},
         ]
         if extra:
             graph.append(extra)
-        data = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, indent=1)
-        return data.replace("</", "<\\/")
+        return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
 
-    def head(self, title, description, path, og_type="website", extra_ld=None, extra_meta=""):
+    def palette_data(self):
+        """Everything the quick-jump palette can open, as compact JSON embedded in each page."""
+        rows = [
+            ("Home", "/", "Page"), ("Research", "/research/", "Page"),
+            ("Engineering", "/engineering/", "Page"), ("Notes", "/notes/", "Page"),
+        ]
+        for r in self.p["research"]:
+            rows.append((r.get("exhibit_title", r["title"]), "/research/#" + r["slug"], "Research"))
+        for e in self.p["engineering"]:
+            rows.append((e.get("exhibit_title", e["title"]), "/engineering/#" + e["slug"], "Engineering"))
+        for n in self.notes:
+            rows.append((n["title"], "/notes/%s/" % n["slug"], "Note"))
+        for label, key in (("Email", "email"), ("GitHub", "github"), ("LinkedIn", "linkedin"),
+                           ("ORCID", "orcid"), ("Olympus Labs", "company"), ("Resume", "resume")):
+            href = ("mailto:" if key == "email" else "") + self.links[key]
+            rows.append((label, href, "Contact"))
+        data = [{"t": t, "h": h, "k": k} for t, h, k in rows]
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+    def head(self, title, desc, path, og_type="website", extra_ld=None, extra_meta=""):
         canonical = self.url(path)
-        if self.has_og:
-            image, image_alt, card = self.url("/img/og.png"), "Sohaib Ali, AI systems and research", "summary_large_image"
-            image_meta = ('<meta property="og:image:width" content="1200">\n'
-                          '<meta property="og:image:height" content="630">\n')
-        else:
-            image, image_alt, card = self.url(self.person["avatar"]), "Portrait of Sohaib Ali", "summary"
-            image_meta = ""
-        v = self.asset_version
+        image = self.url("/img/og.png") if os.path.exists(os.path.join(PUBLIC, "img", "og.png")) else self.url(self.me["avatar"])
+        card = "summary_large_image" if image.endswith("og.png") else "summary"
         return """<!doctype html>
 <html lang="en">
 <head>
@@ -179,386 +244,467 @@ class Site:
 <meta name="description" content="{desc}">
 <meta name="author" content="{name}">
 <link rel="canonical" href="{canonical}">
-<meta name="theme-color" content="#101114">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#F6F3EC">
+<meta name="color-scheme" content="light">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{avatar}">
+<link rel="alternate" type="application/rss+xml" title="Notes | {name}" href="/feed.xml">
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="{name}">
-<meta property="og:locale" content="en_US">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:image" content="{image}">
-{image_meta}<meta property="og:image:alt" content="{image_alt}">
 <meta name="twitter:card" content="{card}">
-<meta name="twitter:title" content="{title}">
-<meta name="twitter:description" content="{desc}">
-<meta name="twitter:image" content="{image}">
-<meta name="twitter:image:alt" content="{image_alt}">
-{extra_meta}<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+{extra_meta}<link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css?v={v}">
-<script type="application/ld+json">
-{ld}
-</script>
+<script>document.documentElement.className+=" js"</script>
+<script type="application/ld+json">{ld}</script>
 <script src="/app.js?v={v}" defer></script>
 </head>
-""".format(title=esc(title), desc=esc(description), name=esc(self.person["name"]), canonical=esc(canonical),
-           avatar=esc(self.person["avatar"]), og_type=og_type, image=esc(image), image_meta=image_meta,
-           image_alt=esc(image_alt), card=card, extra_meta=extra_meta, v=v,
-           ld=self.json_ld(extra_ld))
+""".format(title=esc(title), desc=esc(desc), name=esc(self.me["name"]), canonical=esc(canonical),
+           avatar=esc(self.me["avatar"]), og_type=og_type, image=esc(image), card=card,
+           extra_meta=extra_meta, v=self.v, ld=self.json_ld(extra_ld))
 
-    def topbar(self, active):
-        person, links = self.person, self.person["links"]
-        nav = [("Engineering", "/engineering/", "engineering"), ("Research", "/research/", "research"),
-               ("Notes", "/notes/", "notes"), ("GitHub", links["github"], None)]
-        items = []
-        for label, href, key in nav:
-            current = ' aria-current="page"' if key and key == active else ""
-            items.append('<a href="%s"%s>%s</a>' % (esc(href), current, label))
+    def masthead(self, active):
+        nav = [("Research", "/research/", "research"), ("Engineering", "/engineering/", "engineering"),
+               ("Notes", "/notes/", "notes"), ("GitHub", self.links["github"], None)]
+        items = "".join('<a href="%s"%s>%s</a>' % (esc(h), ' aria-current="page"' if k and k == active else "", l)
+                        for l, h, k in nav)
         return """<a class="skip" href="#main">Skip to content</a>
-<header class="topbar wrap">
-  <a class="me" href="/" aria-label="{name}, home"><img src="{avatar}" alt="" width="36" height="36"></a>
-  <p class="clock" data-clock data-tz="{tz}">
-    <svg class="clock-face" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><line data-hand="h" x1="12" y1="12" x2="12" y2="7.6"/><line data-hand="m" x1="12" y1="12" x2="12" y2="5.2"/></svg>
-    <span class="clock-city">{city}</span> <time data-clock-time>UTC+5</time>
-  </p>
-  <nav class="nav" aria-label="Primary">{nav}</nav>
+<header class="mast">
+  <div class="mast-id">
+    <a class="mast-home" href="/"><img src="{avatar}" alt="" width="28" height="28"><span>{name}</span></a>
+    <p class="clock" data-clock data-tz="{tz}"><span>{city}</span> <time data-clock-time>UTC+5</time></p>
+  </div>
+  <nav class="mast-nav" aria-label="Primary">{nav}</nav>
+  <button type="button" class="kbd-btn" data-palette-open aria-haspopup="dialog" aria-label="Quick jump"><kbd data-kbd>\u2318K</kbd></button>
 </header>
-""".format(name=esc(person["name"]), avatar=esc(person["avatar"]), tz=esc(person["timezone"]),
-           city=esc(person["city"]), nav="".join(items))
+""".format(avatar=esc(self.me["avatar"]), name=esc(self.me["name"]), tz=esc(self.me["timezone"]),
+           city=esc(self.me["city"]), nav=items)
 
-    def footer(self):
-        links = self.person["links"]
-        contact = [("Email", "mailto:" + links["email"]), ("GitHub", links["github"]),
-                   ("LinkedIn", links["linkedin"]), ("ORCID", links["orcid"]), ("Olympus Labs", links["company"])]
-        contact_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), l) for l, h in contact)
-        return """<footer class="foot wrap">
-  <p>&#169; {year} {name}</p>
-  <ul class="foot-contact" aria-label="Contact">{contact}</ul>
+    def colophon(self):
+        links = [("Email", "mailto:" + self.links["email"]), ("GitHub", self.links["github"]),
+                 ("LinkedIn", self.links["linkedin"]), ("ORCID", self.links["orcid"]),
+                 ("Olympus Labs", self.links["company"]), ("Resume", self.links["resume"])]
+        return """<footer class="colophon">
+  <p class="colo-name">{name}, {city}, {year}.</p>
+  <ul class="colo-links">{links}</ul>
+  <p class="colo-set">Set in Newsreader, Geist and JetBrains Mono.</p>
 </footer>
+<dialog class="palette" data-palette aria-label="Quick jump">
+  <form method="dialog" class="pal-form" role="search">
+    <label class="vh" for="pal-q">Jump to a page, project, or note</label>
+    <input id="pal-q" class="pal-q" type="text" autocomplete="off" spellcheck="false" placeholder="Jump to a page, project, or note" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list">
+    <ul id="pal-list" class="pal-list" role="listbox" aria-label="Results"></ul>
+    <p class="pal-foot"><span><kbd>\u2191</kbd><kbd>\u2193</kbd> move</span><span><kbd>\u21b5</kbd> open</span><span><kbd>esc</kbd> close</span></p>
+  </form>
+</dialog>
+<script type="application/json" id="palette-data">{data}</script>
 </body>
 </html>
-""".format(year=self.today.year, name=esc(self.person["name"]), contact=contact_html)
+""".format(name=esc(self.me["name"]), city=esc(self.me["city"]), year=self.today.year,
+           links="".join('<li><a href="%s">%s</a></li>' % (esc(h), l) for l, h in links),
+           data=self.palette_data())
 
-    def page(self, path, active, title, description, main, body_class="", og_type="website",
-             extra_ld=None, extra_meta="", lastmod=None):
-        doc = (self.head(title, description, path, og_type, extra_ld, extra_meta)
-               + '<body class="%s">\n' % body_class + self.topbar(active)
-               + '<main id="main" class="wrap">\n' + main + "\n</main>\n" + self.footer())
+    def page(self, path, active, title, desc, main, body_class="", og_type="website", extra_ld=None,
+             extra_meta="", lastmod=None, sitemap=True):
+        doc = (self.head(title, desc, path, og_type, extra_ld, extra_meta)
+               + '<body class="%s">\n' % body_class + self.masthead(active)
+               + '<main id="main">\n' + main + "\n</main>\n" + self.colophon())
         rel = path.strip("/")
-        target = os.path.join(DIST, rel, "index.html") if not rel.endswith(".html") else os.path.join(DIST, rel)
+        target = os.path.join(DIST, rel) if rel.endswith(".html") else os.path.join(DIST, rel, "index.html")
         write(target, doc)
-        if path != "/404.html":
+        if sitemap:
             self.pages.append((path, lastmod or self.today.isoformat()))
 
     # -- components -----------------------------------------------------------------------------
 
-    def exhibit_card(self, slug, heading="h3"):
-        item = self.projects[slug]
-        return """<li class="ex">
-  <a class="ex-link" href="{url}">
-    <img class="ex-media" src="/img/exhibits/{slug}.png" width="960" height="600" alt="" loading="lazy">
-    <div class="ex-cap">
-      <{h} class="ex-title">{title}{out}</{h}>
-      <p class="ex-blurb">{blurb}</p>
-    </div>
-  </a>
-</li>""".format(url=esc(item["url"]), slug=esc(slug), h=heading,
-                title=esc(item.get("exhibit_title", item["title"])),
-                blurb=esc(item["blurb"]), out=icon("out"))
+    def opening_parts(self):
+        """Render the opening statement and margin sidenotes from data/profile.yaml."""
+        op = self.p.get("opening") or {}
+        raw_stmt = op.get("statement", self.me["bio"])
+        raw_notes = op.get("sidenotes") or []
 
-    def entry(self, item, meta_html, links):
-        link_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), l) for l, h in links)
+        def replace_clause(match):
+            idx = int(match.group(1))
+            phrase = typo(match.group(2))
+            btn = ('<button type="button" class="fn-ref" data-fn="{i}" aria-controls="fn-{i}" '
+                   'aria-expanded="false" aria-label="Note {i}">[{i}]</button>').format(i=idx)
+            # Keep trailing comma/period cleanly before the footnote marker if present right after the brace
+            return '<span class="fn-clause" data-fn="{i}">{p}</span>\x02{b}\x02'.format(i=idx, p=phrase, b=btn)
+
+        rendered = re.sub(r"\{(\d+):([^}]+)\}", replace_clause, raw_stmt)
+        # Escape any remaining text outside our stashed spans/buttons
+        parts = re.split(r"(<span class=\"fn-clause\" data-fn=\"\d+\">.*?</span>\x02.*?\x02)", rendered)
+        out = []
+        for part in parts:
+            if part.startswith('<span class="fn-clause"'):
+                out.append(part)
+            else:
+                out.append(typo(part))
+        stmt_html = "".join(out)
+        # Tuck immediate punctuation (comma/period) before the [n] button for clean print typography
+        stmt_html = re.sub(r"\x02(<button[^>]+>\[\d+\]</button>)\x02([.,;:])", r"\2\1", stmt_html)
+        stmt_html = stmt_html.replace("\x02", "")
+
+        notes = []
+        for sn in raw_notes:
+            cmds = [(c["cmd"], c["url"]) for c in (sn.get("commands") or [])]
+            notes.append((sn.get("lead", ""), inline_md(sn.get("text", "")), cmds))
+        return stmt_html, notes
+
+    def plate(self, number, slug, size, kind):
+        item = self.items[slug]
+        title = item.get("exhibit_title", item["title"])
+        src = host(item["url"])
+        dims = ""
+        alt = ("First page of the manuscript, %s" % item["title"]) if kind == "paper" else (
+            "%s, captured from the live site" % title)
+        return """<figure class="plate plate-{size} plate-{kind}">
+  <a class="mat" href="{url}" aria-label="{title}, open {src}">
+    <img src="/img/plates/{slug}.webp" alt="{alt}"{dims} loading="{loading}" decoding="async">
+  </a>
+  <figcaption><span class="plate-no">Plate {n}.</span> <span class="plate-title">{title}.</span> {blurb} <span class="plate-src">{src}</span></figcaption>
+</figure>""".format(size=size, kind=kind, url=esc(item["url"]), title=esc(title), src=esc(src), slug=esc(slug),
+                    alt=esc(alt), dims=dims, loading="eager" if number <= 2 else "lazy", n=number,
+                    blurb=typo(item["blurb"]))
+
+    def plates(self, which=None, size=None):
+        raw = [p for p in self.p.get("plates", []) if p["slug"] in self.items]
+        chosen = [p for p in raw if which is None or p["slug"] in which]
+        # Auto-assign balanced shapes when omitted, and avoid orphan half/wide trailing cards
+        resolved = []
+        for i, pl in enumerate(chosen):
+            kind = pl.get("kind", "app")
+            shape = size or pl.get("shape") or ("narrow" if kind == "paper" else "half")
+            resolved.append([pl["slug"], shape, kind])
+        if size is None and len(resolved) % 2 == 1:
+            resolved[-1][1] = "full"
+        figs = [self.plate(i + 1, slug, shape, kind) for i, (slug, shape, kind) in enumerate(resolved)]
+        return '<div class="plates">\n%s\n</div>' % "\n".join(figs)
+
+    def facts(self, metrics):
+        return '<ul class="facts">%s</ul>' % "".join("<li>%s</li>" % typo(s) for s in segments(metrics))
+
+    def entry(self, item, margin, links, heading="h3", brief=False, title=None):
+        link_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), esc(l)) for l, h in links)
+        body = typo(item["blurb"] if brief else item["summary"])
         return """<article class="entry" id="{slug}">
-  <div>
-    <p class="entry-meta">{meta}</p>
-    <h3 class="entry-title"><a href="{url}">{title}</a></h3>
+  <div class="entry-main">
+    <{h} class="entry-title"><a href="{url}">{title}</a></{h}>
+    <p class="entry-text">{body}</p>
+    {facts}
+  </div>
+  <aside class="entry-margin">
+    {margin}
     <ul class="entry-links">{links}</ul>
-  </div>
-  <div>
-    <p class="entry-summary">{summary}</p>
-    <p class="entry-metrics">{metrics}</p>
-  </div>
-</article>""".format(slug=esc(item["slug"]), meta=meta_html, url=esc(item["url"]),
-                     title=esc(item["title"]), summary=esc(item["summary"]), metrics=esc(item["metrics"]),
-                     links=link_html)
+  </aside>
+</article>""".format(slug=esc(item["slug"]), h=heading, url=esc(item["url"]), title=esc(item["title"]),
+                     body=body, facts=self.facts(item["metrics"]), margin=margin, links=link_html)
+
+    def eng_entry(self, e, heading="h3", brief=False):
+        links = []
+        if "github.com" not in e["url"]:
+            links.append((host(e["url"]), e["url"]))
+        if e.get("repo"):
+            links.append(("Dataset" if e["repo"].endswith("-data") else "Source", e["repo"]))
+        if e.get("mcp_repo"):
+            links.append(("MCP server", e["mcp_repo"]))
+        live = "github.com" not in e["url"]
+        margin = '<p class="m-kind">{kind}</p><p class="m-year">{year}{live}</p>'.format(
+            kind=esc(joined(e["kind"])), year=esc(e["year"]),
+            live='<span class="live"><i aria-hidden="true"></i>Live now</span>' if live else "")
+        return self.entry(e, margin, links, heading, brief)
+
+    def res_entry(self, r, heading="h3", brief=False):
+        links = []
+        if r.get("repo"):
+            links.append(("Repository", r["repo"]))
+        if r.get("url") and r["url"] != r.get("repo"):
+            links.append(("Read the exhibit", r["url"]))
+        margin = '<p class="m-venue">{venue}</p><p class="m-status">{status}</p><p class="m-year">{year}</p>'.format(
+            venue=esc(joined(r["venue"])), status=esc(sentence(r["status"])), year=esc(r["year"]))
+        return self.entry(dict(r, title=sentence(r["title"])), margin, links, heading, brief)
+
+    def record(self, full):
+        rows = []
+        for h in self.p.get("production_highlights", []):
+            area = h["area"]
+            m = re.match(r"(.*?) \((.*)\)$", area)
+            name, aside = (m.group(1), m.group(2)) if m else (area, "")
+            detail = h["detail"] if full else first_clause(h["detail"])
+            rows.append('<div class="rec"><dt>{name}{aside}</dt><dd>{detail}</dd></div>'.format(
+                name=esc(sentence(name.replace(" & ", " and "))),
+                aside='<span>%s</span>' % esc(aside) if aside else "", detail=typo(detail)))
+        return '<dl class="record">%s</dl>' % "".join(rows)
 
     def note_rows(self, notes):
         rows = []
         for n in notes:
-            rows.append("""<li class="note-row">
-  <a href="/notes/{slug}/">
-    <time datetime="{date}">{human}</time>
-    <span class="note-row-title">{title}</span>
-    <span class="note-row-sum">{summary}</span>
-  </a>
-</li>""".format(slug=esc(n["slug"]), date=esc(n["date"]), human=human_date(n["date"]),
-                title=esc(n["title"]), summary=esc(n.get("summary", ""))))
-        return '<ol class="note-list" reversed>%s</ol>' % "\n".join(rows)
+            rows.append("""<li><a class="note-row" href="/notes/{slug}/">
+  <time datetime="{date}">{short}</time>
+  <span class="nr-title">{title}</span>
+  <span class="nr-sum">{summary}</span>
+</a></li>""".format(slug=esc(n["slug"]), date=esc(n["date"]), short=short_date(n["date"]),
+                    title=esc(n["title"]), summary=typo(n.get("summary", ""))))
+        return '<ol class="note-rows" reversed>%s</ol>' % "\n".join(rows)
+
+    def section_head(self, hid, title, aside="", more=None):
+        more_html = '<a class="sec-more" href="%s">%s</a>' % (esc(more[1]), esc(more[0])) if more else ""
+        return """<header class="sec-head">
+  <h2 id="{hid}">{title}</h2>
+  <p class="sec-aside">{aside}{more}</p>
+</header>""".format(hid=hid, title=esc(title), aside=aside, more=more_html)
 
     # -- pages ----------------------------------------------------------------------------------
 
     def home(self):
-        person, pillars = self.person, self.p["pillars"]
-        tagline = esc(person["tagline"]).replace(
-            "Olympus Labs", '<a href="%s">Olympus Labs</a>' % esc(person["links"]["company"]))
-        exhibits = self.p["exhibits"]
-        cards = "\n".join(self.exhibit_card(s) for s in exhibits)
-        main = """<section class="hero" aria-labelledby="hero-name">
-  <h1 class="name" id="hero-name">{name}</h1>
-  <p class="tagline">{tagline}</p>
-</section>
-
-<div class="wave" data-wave aria-hidden="true">
-  <img class="wave-still" src="/img/wave.svg" alt="" width="1200" height="160" decoding="async">
-  <canvas class="wave-live"></canvas>
-</div>
-
-<section class="split" aria-label="Areas of work">
-  <a class="pillar pillar-eng" href="{eng_href}">
-    <h2 class="pillar-title">{eng_title}</h2>
-    <p class="pillar-sub">{eng_sub}</p>
-    {arrow}
-  </a>
-  <a class="pillar pillar-res" href="{res_href}">
-    <h2 class="pillar-title">{res_title}</h2>
-    <p class="pillar-sub">{res_sub}</p>
-    {arrow}
-  </a>
-</section>
-
-<section class="exhibits" data-carousel aria-roledescription="carousel" aria-labelledby="ex-heading">
-  <div class="sec-head">
-    <h2 id="ex-heading">Selected work</h2>
-    <div class="ex-controls">
-      <button type="button" class="ctl" data-prev aria-label="Previous exhibit">{prev}</button>
-      <button type="button" class="ctl" data-pause aria-pressed="false" aria-label="Pause exhibits">{pause}{play}</button>
-      <button type="button" class="ctl" data-next aria-label="Next exhibit">{next}</button>
-      <a class="all" href="/exhibits/">All {count}{out}</a>
-    </div>
+        me = self.me
+        statement, notes = self.opening_parts()
+        side = []
+        for i, (lead, text, cmds) in enumerate(notes, 1):
+            cmd_html = ('<ul class="sn-cmds" aria-label="Verify it yourself">%s</ul>' % "".join(
+                '<li><a href="%s"><code>%s</code></a></li>' % (esc(h), esc(c)) for c, h in cmds)) if cmds else ""
+            side.append("""<li class="sn" id="fn-{i}" data-fn="{i}">
+  <div class="sn-inner"><span class="sn-no">{i}</span><p><strong>{lead}</strong> {text}</p>{cmds}</div>
+</li>""".format(i=i, lead=esc(lead), text=text, cmds=cmd_html))
+        tagline_parts = [p.strip() for p in me["tagline"].split("\u00b7")]
+        role = tagline_parts[0].replace("Olympus Labs", '<a href="%s">Olympus Labs</a>' % esc(self.links["company"]))
+        role += "".join(", " + p.lower() for p in tagline_parts[1:])
+        eng = [e for e in self.p["engineering"] if e.get("featured")]
+        main = """<section class="opening" aria-labelledby="opening-h">
+  <h1 id="opening-h" class="vh">{name}</h1>
+  <div class="opening-text">
+    <p class="statement">{statement}</p>
+    <p class="byline">{name}. {role}. <a href="mailto:{email}">Write to me</a> or read the <a href="{resume}">resume</a>.</p>
   </div>
-  <ul class="ex-track" data-track tabindex="0" aria-label="Exhibits. Use left and right arrow keys to scroll.">
-{cards}
-  </ul>
+  <ol class="sidenotes" aria-label="Notes on the statement">
+{side}
+  </ol>
 </section>
 
-<section class="recent" aria-labelledby="notes-heading">
-  <div class="sec-head">
-    <h2 id="notes-heading">Notes</h2>
-    <a class="all" href="/notes/">All notes{out}</a>
-  </div>
-  {notes}
+<section class="sec sec-plates" aria-labelledby="plates-h">
+{plates_head}
+{plates}
+</section>
+
+<section class="sec" aria-labelledby="research-h">
+{res_head}
+{research}
+</section>
+
+<section class="sec" aria-labelledby="eng-h">
+{eng_head}
+{engineering}
+  <h3 class="sub-h">Production record</h3>
+{record}
+</section>
+
+<section class="sec" aria-labelledby="notes-h">
+{notes_head}
+{notes}
 </section>""".format(
-            name=esc(person["name"]), tagline=tagline,
-            eng_href=pillars["engineering"]["href"], eng_title=esc(pillars["engineering"]["title"]),
-            eng_sub=esc(pillars["engineering"]["subtitle"]), res_href=pillars["research"]["href"],
-            res_title=esc(pillars["research"]["title"]), res_sub=esc(pillars["research"]["subtitle"]),
-            arrow=icon("arrow"), prev=icon("prev"), pause=icon("pause"), play=icon("play"), next=icon("next"),
-            out=icon("out"), count=len(exhibits), cards=cards,
-            notes=self.note_rows(self.notes[:5]))
-        description = person["bio"]
-        self.page("/", "home", "%s, AI systems engineer and researcher" % person["name"],
-                  description[:300].rsplit(" ", 1)[0] if len(description) > 300 else description,
-                  main, "is-home")
-
-    def engineering(self):
-        eng, pill = self.p["engineering"], self.p["pillars"]["engineering"]
-
-        def links(item):
-            out = []
-            if item.get("url") and "github.com" not in item["url"]:
-                out.append(("Live site", item["url"]))
-            if item.get("repo"):
-                out.append(("Dataset" if item["repo"].rstrip("/").endswith("-data") else "Source", item["repo"]))
-            if item.get("mcp_repo"):
-                out.append(("MCP server", item["mcp_repo"]))
-            return out
-
-        def meta(item):
-            return "<span>%s</span><span>%s</span>" % (esc(item["kind"]), esc(item["year"]))
-
-        featured = [e for e in eng if e.get("featured")]
-        rest = [e for e in eng if not e.get("featured")]
-        highlights = "".join("<div class=\"hl\"><dt>%s</dt><dd>%s</dd></div>" % (esc(h["area"]), esc(h["detail"]))
-                             for h in self.p.get("production_highlights", []))
-        main = """<header class="page-head page-eng">
-  <h1>{title}</h1>
-  <p>{sub}</p>
-</header>
-<section class="entries" aria-labelledby="sel-heading">
-  <h2 id="sel-heading" class="list-heading">Selected work</h2>
-  {featured}
-</section>
-<section class="entries" aria-labelledby="more-heading">
-  <h2 id="more-heading" class="list-heading">More work</h2>
-  {rest}
-</section>
-<section class="production" aria-labelledby="prod-heading">
-  <h2 id="prod-heading" class="list-heading">Production work</h2>
-  <p class="list-intro">Client systems shipped through <a href="{company}">Olympus Labs</a>, and earlier industrial work as a senior engineer at Strategic Systems International.</p>
-  <dl class="highlights">{highlights}</dl>
-</section>""".format(title=esc(pill["title"]), sub=esc(pill["subtitle"]),
-                     featured="\n".join(self.entry(e, meta(e), links(e)) for e in featured),
-                     rest="\n".join(self.entry(e, meta(e), links(e)) for e in rest),
-                     company=esc(self.person["links"]["company"]), highlights=highlights)
-        self.page("/engineering/", "engineering", "Engineering | %s" % self.person["name"],
-                  "Live products, open datasets, MCP servers, and evaluation harnesses built by %s. %s"
-                  % (self.person["name"], pill["subtitle"]), main, "is-eng")
+            name=esc(me["name"]), statement=statement, role=role, email=esc(self.links["email"]),
+            resume=esc(self.links["resume"]), side="\n".join(side),
+            plates_head=self.section_head("plates-h", "Selected plates and proofs",
+                                          "Live apps as they run today, and page one of two manuscripts."),
+            plates=self.plates(),
+            res_head=self.section_head("research-h", "Research", "Independent and unrefereed unless noted. ",
+                                       ("All research", "/research/")),
+            research="\n".join(self.res_entry(r, brief=True) for r in self.p["research"]),
+            eng_head=self.section_head("eng-h", "Engineering", "Live products, open data, and the harnesses that check them. ",
+                                       ("All engineering", "/engineering/")),
+            engineering="\n".join(self.eng_entry(e, brief=True) for e in eng),
+            record=self.record(full=False),
+            notes_head=self.section_head("notes-h", "Notes", "Short write-ups. ", ("All notes", "/notes/")),
+            notes=self.note_rows(self.notes[:4]))
+        self.page("/", "home", "%s, AI systems engineer and researcher" % me["name"], me["bio"], main, "is-home")
 
     def research(self):
-        items, pill = self.p["research"], self.p["pillars"]["research"]
-
-        def links(item):
-            out = []
-            if item.get("repo"):
-                out.append(("Repository", item["repo"]))
-            if item.get("url") and item.get("url") != item.get("repo"):
-                out.append(("Read the exhibit", item["url"]))
-            return out
-
-        def meta(item):
-            return '<span>%s</span><span class="status">%s</span>' % (esc(item["venue"]), esc(item["status"]))
-
-        main = """<header class="page-head page-res">
-  <h1>{title}</h1>
-  <p>{sub}</p>
-  <p class="page-aside">Independent and unrefereed unless noted. Every result ships a verifier you can run offline. Publications and identifiers on <a href="{orcid}">ORCID</a>.</p>
-</header>
-<section class="entries" aria-labelledby="res-heading">
-  <h2 id="res-heading" class="list-heading">Results and tools</h2>
-  {entries}
-</section>""".format(title=esc(pill["title"]), sub=esc(pill["subtitle"]), orcid=esc(self.person["links"]["orcid"]),
-                     entries="\n".join(self.entry(r, meta(r), links(r)) for r in items))
-        self.page("/research/", "research", "Research | %s" % self.person["name"],
-                  "Independent research by %s: %s" % (self.person["name"], pill["subtitle"]), main, "is-res")
-
-    def exhibits_page(self):
-        exhibits = self.p["exhibits"]
+        pill = self.p["pillars"]["research"]
         main = """<header class="page-head">
-  <h1>Selected work</h1>
-  <p>Shipped products and research results. Each one opens the live site or its repository.</p>
+  <div>
+    <h1>Research</h1>
+    <p class="lede">{sub} Every result ships a verifier you can run offline, and states exactly where its proof stops.</p>
+  </div>
+  <p class="page-aside">Independent and unrefereed unless noted. Identifiers on <a href="{orcid}">ORCID</a>.</p>
 </header>
-<ul class="ex-grid">
-{cards}
-</ul>""".format(cards="\n".join(self.exhibit_card(s, "h2") for s in exhibits))
-        self.page("/exhibits/", None, "Selected work | %s" % self.person["name"],
-                  "Shipped products and research results by %s." % self.person["name"], main)
+<section class="sec sec-plates" aria-label="Manuscripts">
+{plates}
+</section>
+<section class="sec" aria-labelledby="res-h">
+{head}
+{entries}
+</section>""".format(sub=esc(pill["subtitle"]), orcid=esc(self.links["orcid"]),
+                     plates=self.plates({"a59-qaoa-finite-size", "math-research"}, "half"),
+                     head=self.section_head("res-h", "Results and tools"),
+                     entries="\n".join(self.res_entry(r, "h3") for r in self.p["research"]))
+        self.page("/research/", "research", "Research | %s" % self.me["name"],
+                  "Independent research by %s: %s" % (self.me["name"], pill["subtitle"]), main, "is-research")
+
+    def engineering(self):
+        pill = self.p["pillars"]["engineering"]
+        eng = self.p["engineering"]
+        main = """<header class="page-head">
+  <div>
+    <h1>Engineering</h1>
+    <p class="lede">{sub} Each one keeps the model away from the final number: code checks it first.</p>
+  </div>
+  <p class="page-aside">Client systems ship through <a href="{company}">Olympus Labs</a>.</p>
+</header>
+<section class="sec" aria-labelledby="sel-h">
+{sel_head}
+{featured}
+</section>
+<section class="sec" aria-labelledby="more-h">
+{more_head}
+{rest}
+</section>
+<section class="sec" aria-labelledby="rec-h">
+{rec_head}
+{record}
+</section>""".format(sub=esc(pill["subtitle"]), company=esc(self.links["company"]),
+                     sel_head=self.section_head("sel-h", "Selected work"),
+                     featured="\n".join(self.eng_entry(e) for e in eng if e.get("featured")),
+                     more_head=self.section_head("more-h", "More work"),
+                     rest="\n".join(self.eng_entry(e) for e in eng if not e.get("featured")),
+                     rec_head=self.section_head("rec-h", "Production record",
+                                                "Client systems through Olympus Labs, and earlier industrial work."),
+                     record=self.record(full=True))
+        self.page("/engineering/", "engineering", "Engineering | %s" % self.me["name"],
+                  "Live products, open datasets, MCP servers, and evaluation harnesses by %s." % self.me["name"],
+                  main, "is-engineering")
 
     def notes_pages(self):
         main = """<header class="page-head">
-  <h1>Notes</h1>
-  <p>Short write-ups on building verified AI systems and checking research results.</p>
+  <div>
+    <h1>Notes</h1>
+    <p class="lede">Short write-ups on building verified AI systems and checking research results.</p>
+  </div>
 </header>
-{rows}""".format(rows=self.note_rows(self.notes) if self.notes else "<p>No notes yet.</p>")
-        self.page("/notes/", "notes", "Notes | %s" % self.person["name"],
-                  "Notes by %s on verified AI systems, MCP servers, Lean 4, and quantum research." % self.person["name"],
-                  main)
+<section class="sec" aria-label="All notes">
+{rows}
+</section>""".format(rows=self.note_rows(self.notes))
+        self.page("/notes/", "notes", "Notes | %s" % self.me["name"],
+                  "Notes by %s on verified AI systems, MCP servers, Lean 4, and quantum research." % self.me["name"],
+                  main, "is-notes")
         for n in self.notes:
             path = "/notes/%s/" % n["slug"]
-            tags = "".join("<li>%s</li>" % esc(t) for t in n.get("tags", []))
             minutes = max(1, round(n["words"] / 220))
+            tags = "".join("<li>%s</li>" % esc(t) for t in n.get("tags", []))
             main = """<article class="note">
-  <a class="back" href="/notes/">{prev}All notes</a>
   <header class="note-head">
+    <p class="back"><a href="/notes/">Notes</a></p>
     <h1>{title}</h1>
-    <p class="note-sum">{summary}</p>
-    <div class="note-meta">
-      <time datetime="{date}">{human}</time>
-      <span>{minutes} min read</span>
-      <ul class="tags" aria-label="Tags">{tags}</ul>
-      <button type="button" class="copy" data-copy="{url}">Copy link</button>
-      <span class="copy-status" role="status" aria-live="polite"></span>
-    </div>
+    <p class="lede">{summary}</p>
   </header>
-  <div class="prose">
+  <div class="note-body">
+    <div class="prose">
 {body}
+      <p class="sign">Written by <a href="/">{name}</a> in {city}. Replies welcome at <a href="mailto:{email}">{email}</a>.</p>
+    </div>
+    <aside class="note-margin" aria-label="About this note">
+      <p><time datetime="{date}">{human}</time></p>
+      <p>{minutes} min read</p>
+      <ul class="tags" aria-label="Tags">{tags}</ul>
+      <p><button type="button" class="copy" data-copy="{url}">Copy link</button><span class="copy-status" role="status" aria-live="polite"></span></p>
+    </aside>
   </div>
-  <footer class="note-foot">
-    <p>Written by <a href="/">{name}</a> in {city}. Replies welcome at <a href="mailto:{email}">{email}</a>.</p>
-  </footer>
-</article>""".format(prev=icon("prev"), title=esc(n["title"]), summary=esc(n.get("summary", "")), date=esc(n["date"]),
-                     human=human_date(n["date"]), minutes=minutes, tags=tags, url=esc(self.url(path)), body=n["html"],
-                     name=esc(self.person["name"]), city=esc(self.person["city"]),
-                     email=esc(self.person["links"]["email"]))
+</article>""".format(title=esc(n["title"]), summary=typo(n.get("summary", "")), body=n["html"],
+                     name=esc(self.me["name"]), city=esc(self.me["city"]), email=esc(self.links["email"]),
+                     date=esc(n["date"]), human=human_date(n["date"]), minutes=minutes, tags=tags,
+                     url=esc(self.url(path)))
             ld = {"@type": "BlogPosting", "headline": n["title"], "description": n.get("summary", ""),
-                  "datePublished": n["date"], "url": self.url(path), "keywords": n.get("tags", []),
-                  "author": {"@id": self.url("/#person")}, "mainEntityOfPage": self.url(path)}
+                  "datePublished": n["date"], "url": self.url(path), "author": {"@id": self.url("/#person")}}
             meta = '<meta property="article:published_time" content="%s">\n' % esc(n["date"])
-            meta += "".join('<meta property="article:tag" content="%s">\n' % esc(t) for t in n.get("tags", []))
-            self.page(path, "notes", "%s | %s" % (n["title"], self.person["name"]), n.get("summary", n["title"]),
+            self.page(path, "notes", "%s | %s" % (n["title"], self.me["name"]), n.get("summary", n["title"]),
                       main, "is-note", "article", ld, meta, n["date"])
 
     def not_found(self):
         main = """<section class="lost">
-  <h1>404</h1>
-  <p>This page does not exist. If you followed a short link, it may have been retired.</p>
-  <p class="lost-links"><a href="/">Go to the home page</a> <a href="/engineering/">Engineering</a> <a href="/research/">Research</a> <a href="/notes/">Notes</a></p>
+  <h1>This page is not in the index.</h1>
+  <p class="lede">The address may be mistyped, or a short link may have been retired. Press <kbd>/</kbd> to search, or start from one of these.</p>
+  <ul class="lost-links"><li><a href="/">Home</a></li><li><a href="/research/">Research</a></li><li><a href="/engineering/">Engineering</a></li><li><a href="/notes/">Notes</a></li></ul>
 </section>"""
-        self.page("/404.html", None, "Page not found | %s" % self.person["name"],
-                  "This page does not exist on %s." % self.person["domain"], main, "is-404",
-                  extra_meta='<meta name="robots" content="noindex">\n')
+        self.page("/404.html", None, "Page not found | %s" % self.me["name"],
+                  "This page does not exist on %s." % self.me["domain"], main, "is-lost",
+                  extra_meta='<meta name="robots" content="noindex">\n', sitemap=False)
 
-    # -- non-HTML outputs -----------------------------------------------------------------------
-
-    def redirects(self):
-        lines = ["# Generated from shortlinks: in data/profile.yaml. Cloudflare Pages format."]
+    def shortlinks(self):
+        lines = ["# Generated from shortlinks in data/profile.yaml. Cloudflare Pages format."]
         for key, target in self.p.get("shortlinks", {}).items():
-            lines.append("/%s %s 302" % (key, target))
-            lines.append("/%s/ %s 302" % (key, target))
-            # Static redirect stub so shortlinks also work on GitHub Pages and local previews
-            path = "/%s/" % key
-            meta = (
-                '<meta name="robots" content="noindex">\n'
-                '<meta http-equiv="refresh" content="0; url=%s">\n' % esc(target)
-            )
-            main = (
-                '<section class="lost">\n'
-                '  <h1>Redirecting</h1>\n'
-                '  <p>Taking you to <a href="%s">%s</a>.</p>\n'
-                '  <script>window.location.replace(%s);</script>\n'
-                '</section>'
-            ) % (esc(target), esc(target), json.dumps(target))
-            self.page(path, None, "Redirecting | %s" % self.person["name"],
-                      "Redirecting to %s." % target, main, "is-404", extra_meta=meta)
-            # Keep redirect stubs out of sitemap.xml
-            if self.pages and self.pages[-1][0] == path:
-                self.pages.pop()
+            lines += ["/%s %s 302" % (key, target), "/%s/ %s 302" % (key, target)]
+            meta = ('<meta name="robots" content="noindex">\n'
+                    '<meta http-equiv="refresh" content="0; url=%s">\n' % esc(target))
+            main = ('<section class="lost">\n  <h1>Redirecting</h1>\n'
+                    '  <p class="lede">Taking you to <a href="%s">%s</a>.</p>\n'
+                    '  <script>location.replace(%s)</script>\n</section>') % (esc(target), esc(host(target)),
+                                                                             json.dumps(target))
+            self.page("/%s/" % key, None, "Redirecting | %s" % self.me["name"], "Redirecting to %s." % target,
+                      main, "is-lost", extra_meta=meta, sitemap=False)
         write(os.path.join(DIST, "_redirects"), "\n".join(lines) + "\n")
-        write(os.path.join(DIST, "CNAME"), self.person["domain"] + "\n")
+        write(os.path.join(DIST, "CNAME"), self.me["domain"] + "\n")
         write(os.path.join(DIST, ".nojekyll"), "")
 
     def robots_and_sitemap(self):
-        write(os.path.join(DIST, "robots.txt"),
-              "User-agent: *\nAllow: /\n\nSitemap: %s\n" % self.url("/sitemap.xml"))
-        urls = "".join("  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n" % (esc(self.url(p)), d)
-                       for p, d in self.pages)
-        write(os.path.join(DIST, "sitemap.xml"),
-              '<?xml version="1.0" encoding="UTF-8"?>\n'
+        write(os.path.join(DIST, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: %s\n" % self.url("/sitemap.xml"))
+        urls = "".join("  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n" % (esc(self.url(p)), d) for p, d in self.pages)
+        write(os.path.join(DIST, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n'
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
 
+    def rss_feed(self):
+        items = []
+        for n in self.notes:
+            link = self.url("/notes/%s/" % n["slug"])
+            items.append(
+                "    <item>\n"
+                "      <title>%s</title>\n"
+                "      <link>%s</link>\n"
+                "      <guid>%s</guid>\n"
+                "      <pubDate>%s</pubDate>\n"
+                "      <description>%s</description>\n"
+                "    </item>" % (
+                    esc(n["title"]), esc(link), esc(link),
+                    rfc822_date(n["date"]), esc(n.get("summary", n["title"]))
+                )
+            )
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+            '  <channel>\n'
+            '    <title>%s | Notes</title>\n'
+            '    <link>%s</link>\n'
+            '    <description>%s</description>\n'
+            '    <language>en</language>\n'
+            '    <atom:link href="%s" rel="self" type="application/rss+xml"/>\n'
+            '%s\n'
+            '  </channel>\n'
+            '</rss>\n' % (
+                esc(self.me["name"]), esc(self.url("/notes/")),
+                esc(self.me["bio"]), esc(self.url("/feed.xml")),
+                "\n".join(items),
+            )
+        )
+        write(os.path.join(DIST, "feed.xml"), xml)
+
     def github_readme(self):
-        person, links = self.person, self.person["links"]
-        social = " · ".join([
-            "🌐 [website](%s)" % links["website"],
-            "💼 [linkedin](%s)" % links["linkedin"],
-            "🎓 [orcid](%s)" % links["orcid"],
-            "🏛️ [olympus labs](%s)" % links["company"],
-            "✉️ [email](mailto:%s)" % links["email"],
-        ])
+        me, links = self.me, self.links
+        social = " · ".join(["[website](%s)" % links["website"], "[linkedin](%s)" % links["linkedin"],
+                             "[orcid](%s)" % links["orcid"], "[olympus labs](%s)" % links["company"],
+                             "[email](mailto:%s)" % links["email"]])
 
         def line(item, extras):
-            more = ", ".join("[%s](%s)" % (label, href) for label, href in extras if href)
-            tail = " (%s)" % more if more else ""
-            return "- **[%s](%s)**: %s%s" % (item["title"], item["url"], item.get("blurb", item["summary"]), tail)
+            more = ", ".join("[%s](%s)" % (l, h) for l, h in extras if h)
+            return "- **[%s](%s)**: %s%s" % (item["title"], item["url"], item["blurb"], " (%s)" % more if more else "")
 
         eng = [line(e, [("data" if (e.get("repo") or "").endswith("-data") else "code",
                          e.get("repo") if e.get("repo") != e["url"] else None), ("mcp", e.get("mcp_repo"))])
                for e in self.p["engineering"] if e.get("github_readme")]
         res = [line(r, [("code", r.get("repo") if r.get("repo") != r["url"] else None)])
                for r in self.p["research"] if r.get("github_readme")]
-        focus = "\n".join("- %s" % f for f in self.p.get("focus_areas", []))
-        text = """<!-- Generated by sohaibali-site/scripts/build.py from data/profile.yaml. Edit there, not here. -->
+        text = """<!-- Generated from data/profile.yaml by the site build. Edit there, not here. -->
 
 ### About me
 
@@ -566,7 +712,7 @@ class Site:
 
 {social}
 
-### Research & engineering
+### Research and engineering
 
 {focus}
 
@@ -581,28 +727,18 @@ class Site:
 {res}
 
 More work, notes, and live demos at **[{domain}]({url})**.
-""".format(bio=person["github_bio"], social=social, focus=focus, eng="\n".join(eng), res="\n".join(res),
-           domain=person["domain"], url=person["url"])
+""".format(bio=me["github_bio"], social=social, focus="\n".join("- %s" % f for f in self.p["focus_areas"]),
+           eng="\n".join(eng), res="\n".join(res), domain=me["domain"], url=me["url"])
         write(os.path.join(DIST, "GITHUB_README.md"), text)
 
-    # -- assets ---------------------------------------------------------------------------------
-
     def assets(self):
-        for base, _dirs, files in os.walk(PUBLIC):
-            for name in files:
-                if name == ".DS_Store":
-                    continue
-                src = os.path.join(base, name)
-                dst = os.path.join(DIST, os.path.relpath(src, PUBLIC))
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(src, dst)
-        write(os.path.join(DIST, "favicon.svg"), visuals.favicon_svg())
-        write(os.path.join(DIST, "img", "wave.svg"), visuals.wave_svg())
+        shutil.copytree(PUBLIC, DIST, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
+        write(os.path.join(DIST, "favicon.svg"), FAVICON)
         digest = hashlib.sha1()
         for name in ("styles.css", "app.js"):
             with open(os.path.join(PUBLIC, name), "rb") as fh:
                 digest.update(fh.read())
-        self.asset_version = digest.hexdigest()[:10]
+        self.v = digest.hexdigest()[:10]
 
     def build(self):
         if os.path.isdir(DIST):
@@ -610,14 +746,23 @@ More work, notes, and live demos at **[{domain}]({url})**.
         os.makedirs(DIST)
         self.assets()
         self.home()
-        self.engineering()
         self.research()
-        self.exhibits_page()
+        self.engineering()
         self.notes_pages()
         self.not_found()
-        self.redirects()
+        self.shortlinks()
         self.robots_and_sitemap()
+        self.rss_feed()
         self.github_readme()
+
+
+# A serif S set on the paper ground with a vermilion footnote point.
+FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="14" fill="#F6F3EC"/>
+<text x="29" y="47" text-anchor="middle" font-family="Newsreader, Georgia, 'Times New Roman', serif" font-size="46" fill="#151513">S</text>
+<circle cx="49" cy="17" r="5" fill="#B5492B"/>
+</svg>
+"""
 
 
 def write(path, text):
@@ -627,30 +772,28 @@ def write(path, text):
 
 
 def check_dashes():
-    """Fail the build if any text output contains an en dash or em dash."""
     bad = []
     for base, _dirs, files in os.walk(DIST):
         for name in files:
-            if not name.endswith((".html", ".css", ".js", ".md", ".svg", ".xml", ".txt")) and name != "_redirects":
-                continue
             path = os.path.join(base, name)
-            with open(path, encoding="utf-8") as fh:
-                for no, text in enumerate(fh, 1):
-                    if any(d in text for d in FORBIDDEN_DASHES):
-                        bad.append("%s:%d" % (os.path.relpath(path, ROOT), no))
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+            except UnicodeDecodeError:
+                continue
+            for no, line in enumerate(text.splitlines(), 1):
+                if any(d in line for d in FORBIDDEN):
+                    bad.append("%s:%d" % (os.path.relpath(path, ROOT), no))
     if bad:
-        raise SystemExit("en/em dash found (use plain punctuation):\n  " + "\n  ".join(bad))
+        raise SystemExit("en/em dash found:\n  " + "\n  ".join(bad))
 
 
 def main():
-    profile = load_profile()
-    notes = load_notes()
-    site = Site(profile, notes)
+    site = Site(load_profile(), load_notes())
     site.build()
     check_dashes()
     count = sum(len(f) for _b, _d, f in os.walk(DIST))
-    print("built %d files into %s (yaml: %s, notes: %d, og image: %s)"
-          % (count, os.path.relpath(DIST, os.getcwd()), YAML_ENGINE, len(notes), "yes" if site.has_og else "avatar"))
+    print("built %d files into dist/ (%d notes, %d pages in sitemap)" % (count, len(site.notes), len(site.pages)))
 
 
 if __name__ == "__main__":

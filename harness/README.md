@@ -1,23 +1,19 @@
 # sohaibali-site harness
 
 ## Routing
-- Edit bio, links, projects, research, shortlinks -> `data/profile.yaml`
-- Add a shareable note -> `content/notes/<slug>.md` (YAML frontmatter: `title`, `date`, `slug`, `tags`, `summary`)
-- Page markup -> `scripts/build.py` (Site class); styles and behavior -> `public/styles.css`, `public/app.js`
-- Wave fallback and favicon -> `scripts/visuals.py` (wave math mirrors `waveY()` in `public/app.js`; change both)
-- Selected work -> `exhibits:` in `data/profile.yaml`. Add a 960x600 screenshot or paper crop at `public/img/exhibits/<slug>.png`. Cards use `exhibit_title` when present, otherwise `title`, and the project's `blurb`.
-- Social card -> `python3 scripts/make_og.py` (headless Chromium) writes `public/img/og.png`; rerun when name/tagline change
-- Verify a build -> `python3 scripts/check_dist.py` (structure, meta, JSON-LD, internal links, en/em dashes)
-- Build static site + GitHub README -> `python3 scripts/build.py`
-- Sync GitHub profile README -> `python3 scripts/sync_github.py --apply`
+- Curation judgment ("eye on the ball" for site + GitHub) -> `harness/rules/curation.md`
+- Edit opening thesis, sidenotes, plates, projects, research, shortlinks -> `data/profile.yaml`
+- Add a shareable note -> `content/notes/<slug>.md` (frontmatter: `title`, `date`, `slug`, `tags`, `summary`)
+- Regenerate PDF or live-app plate images -> `python3 scripts/prepare_plates.py [slug]`
+- Regenerate social preview card -> `bash scripts/make_og.sh`
+- Build & validate -> `python3 scripts/build.py && python3 scripts/check_dist.py`
+- Browser interaction check -> `uv run --no-project --with playwright python3 scripts/interact_check.py`
+- Publish site + sync GitHub README -> `python3 scripts/publish.py "Commit message"`
 
 ## Deploy target
-- Domain: `https://sohaibali.me` (Cloudflare Registrar + Cloudflare Pages)
-- Redirects: `dist/_redirects` generated from `shortlinks:` in `data/profile.yaml`
+- Domain: `https://sohaibali.me` (Cloudflare DNS zone `bd421de9ca80c4d41295c68fe78a9d26` -> GitHub Pages via `.github/workflows/deploy.yml`)
+- GitHub profile sync: `SohaibAli9/SohaibAli9/README.md` via `scripts/sync_github.py --apply`
 
 ## Current state
-- Initial scaffold created 2026-12-18.
-- 2026-12-18: V2 uses local Geist and JetBrains Mono fonts, a masked canvas ribbon and six product and manuscript images. `build.py` also fails on any en/em dash.
-- PyYAML optional: `scripts/yamlite.py` fallback produces a byte-identical `dist/` (`SITE_NO_PYYAML=1` to test).
-- GitHub README not yet pushed; live README uses hello@olympuslabs.ink and has a Stack section the generator does not emit.
-- Domain purchase (`sohaibali.me`) pending confirmation in Cloudflare Dashboard.
+- Editorial Monograph design (warm archival paper `#F6F3EC`, Newsreader + Geist + JetBrains Mono, interactive margin sidenotes, real plates, `Cmd+K` palette, RSS `feed.xml`).
+- Fully data-driven from `data/profile.yaml` and `content/notes/*.md`.

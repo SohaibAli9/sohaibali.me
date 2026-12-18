@@ -30,18 +30,26 @@ def main():
 
     status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     if status.strip() and not args.no_push:
-        # Stage tracked modified files + new content/notes or public assets explicitly
-        paths = []
+        # Stage modified/new files explicitly; skip already-staged deletions ('D ')
+        to_add, to_rm = [], []
         for line in status.splitlines():
-            p = line[3:].strip()
+            xy, p = line[:2], line[3:].strip()
             if " -> " in p:
                 p = p.split(" -> ", 1)[1]
-            if not p.startswith(("dist/", ".claude/", "__pycache__/")):
-                paths.append(p)
-        if paths:
-            run(["git", "add", "--", *paths])
-            run(["git", "commit", "-m", args.message])
-            run(["git", "push", "origin", "main"])
+            if p.startswith(("dist/", ".claude/", "__pycache__/")):
+                continue
+            if xy == "D ":
+                continue
+            if xy[1] == "D":
+                to_rm.append(p)
+            else:
+                to_add.append(p)
+        if to_add:
+            run(["git", "add", "--", *to_add])
+        if to_rm:
+            run(["git", "rm", "--", *to_rm])
+        run(["git", "commit", "-m", args.message])
+        run(["git", "push", "origin", "main"])
     elif not args.no_push:
         # Push any unpushed commits
         ahead = subprocess.run(["git", "rev-list", "--count", "@{u}..HEAD"], cwd=ROOT, capture_output=True, text=True)

@@ -1,258 +1,214 @@
-/* sohaibali.me: live city clock, generative phase-interference ribbon, exhibits carousel, copy link.
-   No dependencies. Everything degrades to static HTML/SVG without JavaScript. */
+/* sohaibali.me, direction 2. Clock, live footnotes, quick-jump palette, copy link. No dependencies. */
 (function () {
   "use strict";
 
-  var reduceQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-  function prefersReduced() { return !!(reduceQuery && reduceQuery.matches); }
-  function onReduceChange(fn) {
-    if (!reduceQuery) return;
-    if (reduceQuery.addEventListener) reduceQuery.addEventListener("change", fn);
-    else if (reduceQuery.addListener) reduceQuery.addListener(fn);
-  }
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
-  /* ---- Clock: city time with a clock face whose hands show it ------------------------------ */
-  function initClock() {
-    var root = document.querySelector("[data-clock]");
-    if (!root) return;
-    var out = root.querySelector("[data-clock-time]");
-    var hourHand = root.querySelector('[data-hand="h"]');
-    var minuteHand = root.querySelector('[data-hand="m"]');
-    var tz = root.getAttribute("data-tz") || "Asia/Karachi";
+  /* ---- Lahore clock ------------------------------------------------------------------------ */
+  var clock = $("[data-clock]");
+  if (clock) {
+    var out = $("[data-clock-time]", clock);
     var fmt;
     try {
-      fmt = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    } catch (e) {
-      return;
-    }
-    function tick() {
-      var parts = fmt.formatToParts(new Date());
-      var h = 0, m = 0;
-      for (var i = 0; i < parts.length; i++) {
-        if (parts[i].type === "hour") h = parseInt(parts[i].value, 10) % 24;
-        if (parts[i].type === "minute") m = parseInt(parts[i].value, 10);
-      }
-      var text = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
-      out.textContent = text;
-      out.setAttribute("datetime", text);
-      if (hourHand) hourHand.style.transform = "rotate(" + ((h % 12) * 30 + m * 0.5) + "deg)";
-      if (minuteHand) minuteHand.style.transform = "rotate(" + m * 6 + "deg)";
-    }
+      fmt = new Intl.DateTimeFormat("en-GB", { timeZone: clock.getAttribute("data-tz"), hour: "2-digit", minute: "2-digit", hour12: false });
+    } catch (e) { fmt = null; }
+    var tick = function () {
+      if (!fmt) return;
+      var now = new Date();
+      out.textContent = fmt.format(now);
+      out.setAttribute("datetime", now.toISOString());
+    };
     tick();
-    setTimeout(function () { tick(); setInterval(tick, 60000); }, (60 - new Date().getSeconds()) * 1000 + 50);
+    setInterval(tick, 15000);
   }
 
-  /* ---- Wave: keep waveY in lockstep with wave_y() in scripts/visuals.py -------------------- */
-  var TAU = Math.PI * 2;
-  var SPECTRUM = [[0, "#7297b9"], [0.26, "#a7cbe3"], [0.5, "#cecbd3"], [0.74, "#e4c8a9"], [1, "#bf9269"]];
+  /* ---- Live footnotes ---------------------------------------------------------------------- */
+  var notesList = $(".sidenotes");
+  if (notesList) {
+    var wide = window.matchMedia("(min-width: 1100px)");
+    var refs = $$(".fn-ref");
+    var pinned = null;
 
-  function waveY(i, n, x, t, mx, my, ma) {
-    var u = 2 * i / (n - 1) - 1;
-    var d = x - mx;
-    var g = Math.exp(-d * d / 0.014) * ma;
-    var phase = TAU * x;
-    var center = 0.32 * Math.sin(2.7 * phase - 2.0 + 0.38 * Math.sin(0.31 * t))
-      - 0.08 * Math.sin(phase + 0.16 * t) + g * my * 0.1;
-    var fold = Math.cos(1.86 * phase + 0.75 + 0.48 * Math.sin(0.24 * t) + g * 0.45);
-    var ripple = 0.105 * Math.sin(3.2 * phase + 3.8 * u - 0.34 * t);
-    return center + 0.51 * u * fold + ripple;
-  }
+    var parts = function (n) {
+      return {
+        refs: $$('.fn-ref[data-fn="' + n + '"]'),
+        clauses: $$('.fn-clause[data-fn="' + n + '"]'),
+        note: $('.sn[data-fn="' + n + '"]')
+      };
+    };
+    var show = function (n) {
+      $$(".is-active").forEach(function (el) { el.classList.remove("is-active"); });
+      notesList.classList.toggle("has-active", !!n);
+      if (!n) return;
+      var p = parts(n);
+      p.refs.concat(p.clauses).forEach(function (el) { el.classList.add("is-active"); });
+      if (p.note) p.note.classList.add("is-active");
+    };
+    var rest = function () { show(pinned); };
 
-  function initWave() {
-    var root = document.querySelector("[data-wave]");
-    if (!root) return;
-    var canvas = root.querySelector("canvas");
-    var ctx = canvas && canvas.getContext && canvas.getContext("2d");
-    if (!ctx) return;
-
-    var W = 0, H = 0, dpr = 1, gradient = null;
-    var running = false, visible = true, raf = 0, last = 0, clock = 0;
-    var pointer = { x: 0.5, y: 0, a: 0, tx: 0.5, ty: 0, ta: 0 };
-
-    function resize() {
-      var rect = root.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = Math.max(1, Math.round(rect.width));
-      H = Math.max(1, Math.round(rect.height));
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      gradient = ctx.createLinearGradient(0, 0, W, 0);
-      SPECTRUM.forEach(function (s) { gradient.addColorStop(s[0], s[1]); });
-      if (!running) draw(clock);
-    }
-
-    function draw(t) {
-      var lines = W < 520 ? 26 : 40;
-      var samples = Math.min(260, Math.max(90, Math.round(W / 4)));
-      var scale = H * 0.44;
-      var mid = H / 2;
-      ctx.clearRect(0, 0, W, H);
-      ctx.strokeStyle = gradient;
-      ctx.lineJoin = "round";
-      for (var i = 0; i < lines; i++) {
-        var edge = Math.abs(i / (lines - 1) - 0.5) * 2;
-        ctx.globalAlpha = 0.35 + 0.42 * edge * edge;
-        ctx.lineWidth = 0.78;
-        ctx.beginPath();
-        for (var s = 0; s <= samples; s++) {
-          var x = s / samples;
-          var y = mid + waveY(i, lines, x, t, pointer.x, pointer.y, pointer.a) * scale;
-          if (s === 0) ctx.moveTo(0, y); else ctx.lineTo(x * W, y);
+    refs.forEach(function (ref) {
+      var n = ref.getAttribute("data-fn");
+      ref.addEventListener("mouseenter", function () { if (wide.matches) show(n); });
+      ref.addEventListener("mouseleave", function () { if (wide.matches) rest(); });
+      ref.addEventListener("focus", function () { if (wide.matches) show(n); });
+      ref.addEventListener("blur", function () { if (wide.matches) rest(); });
+      ref.addEventListener("click", function () {
+        var p = parts(n);
+        if (wide.matches) {
+          $$(".sn.is-pinned").forEach(function (el) { el.classList.remove("is-pinned"); });
+          pinned = pinned === n ? null : n;
+          if (pinned && p.note) p.note.classList.add("is-pinned");
+          refs.forEach(function (r) { r.setAttribute("aria-expanded", String(r.getAttribute("data-fn") === pinned)); });
+          show(pinned || n);
+        } else {
+          var open = !p.note.classList.contains("is-open");
+          $$(".sn.is-open").forEach(function (el) { el.classList.remove("is-open"); });
+          refs.forEach(function (r) { r.setAttribute("aria-expanded", "false"); });
+          if (open) {
+            p.note.classList.add("is-open");
+            ref.setAttribute("aria-expanded", "true");
+          }
+          show(open ? n : null);
         }
-        ctx.stroke();
+      });
+    });
+
+    $$(".sn").forEach(function (note) {
+      var n = note.getAttribute("data-fn");
+      note.addEventListener("mouseenter", function () { if (wide.matches) show(n); });
+      note.addEventListener("mouseleave", function () { if (wide.matches) rest(); });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && pinned && !$("[data-palette]").open) {
+        pinned = null;
+        if (document.activeElement && document.activeElement.classList.contains("fn-ref")) document.activeElement.blur();
+        $$(".sn.is-pinned").forEach(function (el) { el.classList.remove("is-pinned"); });
+        refs.forEach(function (r) { r.setAttribute("aria-expanded", "false"); });
+        show(null);
       }
-      ctx.globalAlpha = 1;
-    }
+    });
 
-    function frame(now) {
-      var dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      clock += dt;
-      pointer.x += (pointer.tx - pointer.x) * 0.06;
-      pointer.y += (pointer.ty - pointer.y) * 0.06;
-      pointer.a += (pointer.ta - pointer.a) * 0.05;
-      draw(clock);
-      raf = requestAnimationFrame(frame);
-    }
-
-    function play() {
-      if (running || !visible || document.hidden || prefersReduced()) return;
-      running = true;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    }
-    function stop() {
-      running = false;
-      cancelAnimationFrame(raf);
-    }
-
-    function setMode() {
-      if (prefersReduced()) {
-        stop();
-        root.classList.remove("is-live");
-      } else {
-        root.classList.add("is-live");
-        resize();
-        play();
-      }
-    }
-
-    root.addEventListener("pointermove", function (e) {
-      var rect = root.getBoundingClientRect();
-      pointer.tx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      pointer.ty = Math.max(-1.2, Math.min(1.2, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
-      pointer.ta = 1;
-    }, { passive: true });
-    root.addEventListener("pointerleave", function () { pointer.ta = 0; });
-
-    if ("ResizeObserver" in window) new ResizeObserver(function () { if (root.classList.contains("is-live")) resize(); }).observe(root);
-    else window.addEventListener("resize", resize);
-
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        visible = entries[0].isIntersecting;
-        if (visible) play(); else stop();
-      }).observe(root);
-    }
-    document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else play(); });
-    onReduceChange(setMode);
-    setMode();
+    var reset = function () {
+      pinned = null;
+      $$(".sn.is-open, .sn.is-pinned").forEach(function (el) { el.classList.remove("is-open", "is-pinned"); });
+      refs.forEach(function (r) { r.setAttribute("aria-expanded", "false"); });
+      show(null);
+    };
+    if (wide.addEventListener) wide.addEventListener("change", reset);
   }
 
-  /* ---- Exhibits carousel ------------------------------------------------------------------- */
-  function initCarousel() {
-    var root = document.querySelector("[data-carousel]");
-    if (!root) return;
-    var track = root.querySelector("[data-track]");
-    var pauseBtn = root.querySelector("[data-pause]");
-    var userPaused = prefersReduced();
-    var hovering = false, timer = 0;
-    var DELAY = 4200;
-
-    function step() {
-      var item = track.querySelector(".ex");
-      if (!item) return track.clientWidth;
-      var gap = parseFloat(getComputedStyle(track).columnGap) || 16;
-      return item.getBoundingClientRect().width + gap;
-    }
-    function behavior() { return prefersReduced() ? "auto" : "smooth"; }
-    function atEnd() { return track.scrollLeft + track.clientWidth >= track.scrollWidth - 4; }
-    function next() {
-      if (atEnd()) track.scrollTo({ left: 0, behavior: behavior() });
-      else track.scrollBy({ left: step(), behavior: behavior() });
-    }
-    function prev() {
-      if (track.scrollLeft <= 4) track.scrollTo({ left: track.scrollWidth, behavior: behavior() });
-      else track.scrollBy({ left: -step(), behavior: behavior() });
-    }
-
-    function schedule() {
-      clearTimeout(timer);
-      if (userPaused || hovering || document.hidden) return;
-      timer = setTimeout(function () { next(); schedule(); }, DELAY);
-    }
-    function render() {
-      pauseBtn.setAttribute("aria-pressed", userPaused ? "true" : "false");
-      pauseBtn.setAttribute("aria-label", userPaused ? "Play exhibits" : "Pause exhibits");
-      track.setAttribute("aria-live", userPaused ? "polite" : "off");
-    }
-
-    root.querySelector("[data-next]").addEventListener("click", function () { next(); schedule(); });
-    root.querySelector("[data-prev]").addEventListener("click", function () { prev(); schedule(); });
-    pauseBtn.addEventListener("click", function () { userPaused = !userPaused; render(); schedule(); });
-    track.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight") { e.preventDefault(); next(); schedule(); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); prev(); schedule(); }
+  /* ---- Quick-jump palette (Cmd+K, Ctrl+K, /) ------------------------------------------------ */
+  var dialog = $("[data-palette]");
+  var dataEl = $("#palette-data");
+  if (dialog && dataEl && typeof dialog.showModal === "function") {
+    var items = JSON.parse(dataEl.textContent);
+    var input = $(".pal-q", dialog);
+    var list = $(".pal-list", dialog);
+    var active = 0;
+    var shown = [];
+    var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    var touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    $$("[data-kbd]").forEach(function (k) {
+      k.textContent = touch ? "Search" : (isMac ? "\u2318K" : "Ctrl K");
+      k.classList.toggle("is-word", touch);
     });
-    track.addEventListener("pointerenter", function () { hovering = true; schedule(); });
-    track.addEventListener("pointerleave", function () { hovering = false; schedule(); });
-    root.addEventListener("focusin", function () { hovering = true; schedule(); });
-    root.addEventListener("focusout", function (e) {
-      if (!root.contains(e.relatedTarget)) { hovering = false; schedule(); }
+
+    var score = function (item, q) {
+      if (!q) return 1;
+      var t = item.t.toLowerCase();
+      var hay = t + " " + item.k.toLowerCase();
+      var words = q.split(/\s+/).filter(Boolean);
+      var s = 0;
+      for (var i = 0; i < words.length; i++) {
+        var at = hay.indexOf(words[i]);
+        if (at < 0) return 0;
+        s += at === 0 ? 4 : (t.indexOf(" " + words[i]) >= 0 || t.indexOf(words[i]) === 0 ? 3 : 1);
+      }
+      return s;
+    };
+
+    var render = function () {
+      var q = input.value.trim().toLowerCase();
+      shown = items.map(function (it, i) { return { it: it, s: score(it, q), i: i }; })
+        .filter(function (r) { return r.s > 0; })
+        .sort(function (a, b) { return b.s - a.s || a.i - b.i; })
+        .map(function (r) { return r.it; });
+      active = Math.min(active, Math.max(shown.length - 1, 0));
+      list.innerHTML = "";
+      if (!shown.length) {
+        var empty = document.createElement("li");
+        empty.className = "pal-empty";
+        empty.textContent = "Nothing matches. Try a project, a note, or a page name.";
+        list.appendChild(empty);
+        input.removeAttribute("aria-activedescendant");
+        return;
+      }
+      shown.forEach(function (it, i) {
+        var li = document.createElement("li");
+        li.id = "pal-opt-" + i;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(i === active));
+        var t = document.createElement("span");
+        t.className = "pal-t";
+        t.textContent = it.t;
+        var k = document.createElement("span");
+        k.className = "pal-k";
+        k.textContent = it.k;
+        li.appendChild(t);
+        li.appendChild(k);
+        li.addEventListener("mousemove", function () { if (active !== i) { active = i; mark(); } });
+        li.addEventListener("click", function () { go(it); });
+        list.appendChild(li);
+      });
+      mark();
+    };
+    var mark = function () {
+      $$("li[role=option]", list).forEach(function (li, i) { li.setAttribute("aria-selected", String(i === active)); });
+      var cur = $("#pal-opt-" + active, list);
+      if (cur) {
+        input.setAttribute("aria-activedescendant", cur.id);
+        cur.scrollIntoView({ block: "nearest" });
+      }
+    };
+    var go = function (it) {
+      dialog.close();
+      if (/^(https?:|mailto:)/.test(it.h)) window.open(it.h, it.h.indexOf("mailto:") === 0 ? "_self" : "_blank", "noopener");
+      else window.location.href = it.h;
+    };
+    var open = function () {
+      if (dialog.open) return;
+      input.value = "";
+      active = 0;
+      render();
+      dialog.showModal();
+      input.focus();
+    };
+
+    input.addEventListener("input", function () { active = 0; render(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); if (shown.length) { active = (active + 1) % shown.length; mark(); } }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (shown.length) { active = (active - 1 + shown.length) % shown.length; mark(); } }
+      else if (e.key === "Enter") { e.preventDefault(); if (shown[active]) go(shown[active]); }
     });
-    document.addEventListener("visibilitychange", schedule);
-    onReduceChange(function () { if (prefersReduced()) { userPaused = true; render(); schedule(); } });
-    render();
-    schedule();
+    dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
+    $$("[data-palette-open]").forEach(function (b) { b.addEventListener("click", open); });
+
+    document.addEventListener("keydown", function (e) {
+      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); dialog.open ? dialog.close() : open(); }
+      else if (e.key === "/" && !typing && !dialog.open) { e.preventDefault(); open(); }
+    });
   }
 
-  /* ---- Copy link --------------------------------------------------------------------------- */
-  function initCopy() {
-    var btn = document.querySelector("[data-copy]");
-    if (!btn) return;
-    var status = document.querySelector(".copy-status");
+  /* ---- Copy link on notes ------------------------------------------------------------------ */
+  $$("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      var url = btn.getAttribute("data-copy");
-      function done(ok) {
-        btn.textContent = ok ? "Link copied" : "Copy link";
-        if (status) status.textContent = ok ? "" : "Copying failed. The link is " + url;
-        if (ok) setTimeout(function () { btn.textContent = "Copy link"; }, 2200);
-      }
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
-      } else {
-        var area = document.createElement("textarea");
-        area.value = url;
-        area.setAttribute("readonly", "");
-        area.style.position = "fixed";
-        area.style.opacity = "0";
-        document.body.appendChild(area);
-        area.select();
-        var ok = false;
-        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-        document.body.removeChild(area);
-        done(ok);
-      }
+      var status = btn.parentNode.querySelector(".copy-status");
+      var done = function (msg) { if (status) { status.textContent = msg; setTimeout(function () { status.textContent = ""; }, 2400); } };
+      if (navigator.clipboard) navigator.clipboard.writeText(btn.getAttribute("data-copy")).then(function () { done("Copied"); }, function () { done("Copy failed"); });
+      else done("Copy failed");
     });
-  }
-
-  function boot() {
-    initClock();
-    initWave();
-    initCarousel();
-    initCopy();
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  });
 })();
