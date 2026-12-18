@@ -1,0 +1,301 @@
+# Single source of truth for sohaibali.me AND github.com/SohaibAli9/SohaibAli9/README.md
+# Edit this file (and content/notes/*.md), then run `python3 scripts/build.py`.
+
+person:
+  name: Sohaib Ali
+  handle: SohaibAli9
+  domain: sohaibali.me
+  url: https://sohaibali.me
+  tagline: AI Systems Engineer · Independent Researcher
+  subtagline: Founder at Olympus Labs · Lahore, Pakistan
+  timezone: Asia/Karachi
+  city: Lahore
+  bio: >
+    Founder and CEO at Olympus Labs. I build applied AI systems, eval harnesses,
+    MCP servers, and distributed backends where every model output is checked in code,
+    and do independent research in formal mathematics (Lean 4) and quantum optimization.
+  github_bio: >
+    AI Systems Engineer & Independent Researcher. Founder at Olympus Labs.
+    Building code-verified AI pipelines, open MCP tools, and Lean 4 / quantum proofs.
+  avatar: /img/avatar.jpg
+  links:
+    website: https://sohaibali.me
+    company: https://olympuslabs.ink
+    github: https://github.com/SohaibAli9
+    linkedin: https://www.linkedin.com/in/sohaibali9
+    orcid: https://orcid.org/0009-0008-1829-9027
+    resume: https://olympuslabs.ink/resume.pdf
+    email: sohaibali999@gmail.com
+
+focus_areas:
+  - Applied AI pipelines, document intelligence, and deterministic verification harnesses
+  - Live data products and remote MCP servers (tax, SBA lending, financial filings)
+  - Formal mathematics in Lean 4 and computer-assisted proofs for open conjectures
+  - Quantum optimization (QAOA on spin glasses) and cyclic-lift CSS qLDPC codes
+
+pillars:
+  engineering:
+    title: Engineering
+    subtitle: Code-verified AI pipelines, MCP tools, and distributed backends.
+    href: /engineering/
+  research:
+    title: Research
+    subtitle: Lean 4 formal proofs, QAOA finite-size bounds, and qLDPC codes.
+    href: /research/
+
+engineering:
+  - slug: fund-tax-check
+    title: Fund Tax Check
+    blurb: "State-tax lookup for US mutual funds and ETFs, with a CC0 dataset and a public MCP server."
+    kind: Live Product · Open Data · MCP
+    year: "2026"
+    summary: >
+      US mutual fund and ETF state-tax lookup (USGO %, CA/NY/CT 50% rules, muni splits, AMT %)
+      with a zero-upload browser-local 1099 workpaper engine, CC0 dataset across 7 issuers,
+      and a public remote MCP server.
+    metrics: "7 issuers · CC0 dataset · live MCP"
+    url: https://fundtaxcheck.com
+    repo: https://github.com/SohaibAli9/fund-tax-check-data
+    mcp_repo: https://github.com/SohaibAli9/fund-tax-check-mcp
+    featured: true
+    github_readme: true
+    accent: "#58b4ff"
+
+  - slug: sba-deal-check
+    title: SBA Deal Check
+    blurb: "SBA 7(a) pre-LOI deal stress-tester and FOIA lender lookup, listed in the Official MCP Registry."
+    kind: Live Product · Open Data · MCP
+    year: "2026"
+    summary: >
+      Deterministic SBA 7(a) SOP 50 10 8.1 pre-LOI deal stress-tester and FOIA acquisition
+      lender lookup, shipped web-first and registered in the Official MCP Registry.
+    metrics: "FOIA dataset · Official MCP Registry"
+    url: https://sbadealcheck.com
+    repo: https://github.com/SohaibAli9/sba-acquisition-data
+    mcp_repo: https://github.com/SohaibAli9/sba-deal-check-mcp
+    featured: true
+    github_readme: true
+    accent: "#7dd3fc"
+
+  - slug: doc-ai-eval-harness
+    title: doc-ai-eval-harness
+    blurb: "Eval, regression gate, and cost-aware routing for document AI: best-model quality at 72% lower cost."
+    kind: Evaluation · Routing
+    year: "2026"
+    summary: >
+      Per-class eval, regression gate, LLM judge panel, and cost-aware routing on OmniDocBench.
+      Two cheap readers plus fallback OCR on disagreement matched the best single model
+      at $3.26 vs $11.91 per 1,000 regions (80.0% formula match, 0.930 TEDS).
+    metrics: "80.0% formula · 0.930 TEDS · 72% cheaper"
+    url: https://github.com/SohaibAli9/doc-ai-eval-harness
+    repo: https://github.com/SohaibAli9/doc-ai-eval-harness
+    featured: true
+    github_readme: true
+    accent: "#a5b4fc"
+
+  - slug: grounded-report-engine
+    title: grounded-report-engine
+    blurb: "Document workbench that ties every filled number to a verified page, cell, or section."
+    kind: Document AI · Provenance
+    year: "2026"
+    summary: >
+      Deterministic-first document workbench in TypeScript (Bun), Python, and PostgreSQL.
+      Ties every filled number to a code-verified PDF page, Excel Sheet!Cell, or DOCX section
+      and blocks ungrounded values.
+    metrics: "Code-verified provenance · live demo"
+    url: https://grounded-reports.olympuslabs.ink
+    repo: https://github.com/SohaibAli9/grounded-report-engine
+    featured: true
+    github_readme: true
+    accent: "#93c5fd"
+
+  - slug: field-ticket-desk
+    title: field-ticket-desk
+    blurb: "Dual-provider OCR and reconciliation for handwritten haul tickets: 0 wrong values in 420 fields."
+    kind: OCR · Reconciliation
+    year: "2026"
+    summary: >
+      Dual-provider OCR and registry reconciliation for handwritten oilfield haul tickets
+      in FastAPI and PostgreSQL. Held all 9 planted errors and accepted 0 wrong values
+      without human review across 420 fields.
+    metrics: "0 wrong values / 420 fields · live demo"
+    url: https://fieldtickets.olympuslabs.ink
+    repo: https://github.com/SohaibAli9/field-ticket-desk
+    featured: false
+    github_readme: true
+    accent: "#67e8f9"
+
+  - slug: contract-redline-engine
+    title: contract-redline-engine
+    blurb: "Mines past contract markups and writes native Word Track Changes and PDF strikeouts."
+    kind: Legal / Construction AI
+    year: "2026"
+    summary: >
+      Python engine that mines past construction contract markups and writes native Word
+      Track Changes and PDF strikeouts under 16,000 tokens per call.
+    metrics: "Native DOCX Track Changes + PDF"
+    url: https://github.com/SohaibAli9/contract-redline-engine
+    repo: https://github.com/SohaibAli9/contract-redline-engine
+    featured: false
+    github_readme: false
+    accent: "#c4b5fd"
+
+  - slug: gerberview
+    title: gerberview
+    blurb: "Gerber PCB viewer in Rust, WebAssembly, and WebGL that runs entirely in the browser."
+    kind: Browser Tool · WebGL
+    year: "2026"
+    summary: >
+      Browser-native Gerber PCB viewer in Rust, WebAssembly, TypeScript, and WebGL.
+      No signup, no file upload, no backend.
+    metrics: "100% client-side · WASM + WebGL"
+    url: https://github.com/SohaibAli9/gerberview
+    repo: https://github.com/SohaibAli9/gerberview
+    featured: true
+    github_readme: true
+    accent: "#6ee7b7"
+
+  - slug: axon
+    title: axon
+    blurb: "Self-contained edge agent for air-gapped hosts, running local models in one package."
+    kind: Edge Agent
+    year: "2026"
+    summary: >
+      Self-contained edge intelligence agent for bridge VMs and air-gapped hosts
+      using local models in a single-package deploy.
+    metrics: "Air-gapped local agent"
+    url: https://github.com/SohaibAli9/axon
+    repo: https://github.com/SohaibAli9/axon
+    featured: false
+    github_readme: false
+    accent: "#94a3b8"
+
+research:
+  - slug: a59-qaoa-finite-size
+    title: Depth-one QAOA on Pure q-Spin Glasses
+    blurb: "Certified finite-size bounds for depth-one QAOA on pure q-spin glasses (Open Quantum Problems A59)."
+    venue: Open Quantum Problems · Entry A59
+    status: Partial progress (Improved)
+    year: "2026"
+    summary: >
+      Certified finite-size bounds showing depth-one QAOA stays strictly below its
+      thermodynamic limit for all n >= 1 across q = 3..20 via 320-bit outward-rounded
+      rational interval arithmetic, plus an analytic polynomial tail n >= 622080 q^3
+      for every q >= 3. Ships a 13-page manuscript and offline verifier with 1,092
+      malicious-certificate controls.
+    metrics: "q = 3..20 all n >= 1 · tail for all q >= 3"
+    url: https://github.com/SohaibAli9/a59-qaoa-finite-size
+    repo: https://github.com/SohaibAli9/a59-qaoa-finite-size
+    featured: true
+    github_readme: true
+    accent: "#f59e6c"
+
+  - slug: math-research
+    title: Formal Proofs & Disproofs in Lean 4
+    blurb: "Lean 4 kernel-checked disproofs of Kourovka 20.52 and Lillo-Rosas 6.9, plus a proof of Kourovka 20.51."
+    venue: Kourovka Notebook · Open Conjectures
+    status: Lean 4 kernel-verified (unrefereed)
+    year: "2026"
+    summary: >
+      Reproducible Lean 4 formalizations and adversarial audits for open mathematical
+      conjectures: disproof of Kourovka Problem 20.52 (m = 16,384 impossible; zero sorry,
+      zero native_decide), disproof of Lillo-Rosas Conjecture 6.9 (134-vertex tree plus
+      infinite family; zero sorry), and proof of Kourovka Problem 20.51 with restricted-range
+      Lean 4 verification.
+    metrics: "3 open conjectures · zero sorry · standard axioms"
+    url: https://github.com/SohaibAli9/math-research
+    repo: https://github.com/SohaibAli9/math-research
+    featured: true
+    github_readme: true
+    accent: "#fb923c"
+
+  - slug: liftcert
+    title: "LiftCert: Cyclic-Lift CSS qLDPC Codes"
+    blurb: "Recover, relift, and certify cyclic-lift CSS qLDPC codes in pure NumPy and SciPy."
+    venue: Quantum Error Correction
+    status: Open Python toolkit
+    year: "2026"
+    summary: >
+      Pure NumPy and SciPy library to recover cyclic-lift templates directly from parity
+      checks via backtracking automorphism search, relift pair-partition CPM templates to
+      any Z_m while preserving commutation by construction, and certify exact code distance.
+    metrics: "Recover · relift · certify qLDPC"
+    url: https://github.com/SohaibAli9/liftcert
+    repo: https://github.com/SohaibAli9/liftcert
+    featured: true
+    github_readme: true
+    accent: "#f472b6"
+
+  - slug: actubench-audit
+    title: ActuBench LLM Judge Audit
+    blurb: "Audit showing an LLM judge passed hedged wrong answers 11 of 12 times, and the two-sentence fix."
+    venue: Independent Evaluation Audit
+    status: Published exhibit
+    year: "2026"
+    summary: >
+      Audit of a 200-question actuarial benchmark showing hedged wrong answers passed on
+      11 of 12 numeric items and grader-directed notes passed on 9 of 12 under the paper's
+      judge prompt. Two added rubric sentences took both failure modes to 0 of 12.
+    metrics: "11/12 & 9/12 -> 0/12 false passes"
+    url: https://olympuslabs.ink/#exhibit
+    repo: null
+    featured: false
+    github_readme: false
+    accent: "#fbbf24"
+
+production_highlights:
+  - area: AI Security & Inline DLP
+    detail: >
+      Secret-detection and structured-PII validation in a JVM and Rust scanner guarding
+      enterprise AI agents, with a single-pass UTF-16 JSON unescaper and latency benchmarks.
+  - area: Plan & Drawing Intelligence
+    detail: >
+      Production FastAPI + RabbitMQ Australian residential house-plan reader (17/17 rooms,
+      0.96% scale error, human-approval review loop) and an AWS EC2 GPU OCR pipeline across
+      35,000 plant engineering drawings.
+  - area: Financial, Claims & Archival Extraction
+    detail: >
+      27,596 scanned corporate annual reports (1900-1945) extracted with page provenance for
+      accounting faculty at the University of Tennessee, Knoxville; healthcare EOB pipeline for
+      PatientStudio (5,000+ claims, ~95% field accuracy, 15 min -> under 1 min).
+  - area: Industrial IoT (Strategic Systems International, 2023-2026)
+    detail: >
+      Senior Software Engineer on a 13-service Azure IoT pipeline streaming 40,000+ telemetry
+      events/sec into TimescaleDB at <100 ms latency. Migrated 14 .NET Framework services to
+      containerized .NET 8 (35% lower infra cost) and cut dashboard queries from 90 s to 2 s.
+  - area: Open Source & Competitions
+    detail: >
+      Merged upstream fix in pingdotgg/t3code (#34621). Placed 223rd of 4,448 worldwide in
+      HackerRank Orchestrate (Dec 2026), scoring 25.4/30 on Output CSV (winner: 25.5).
+
+# Order of the horizontal Exhibits strip on the home page (slugs from engineering/research).
+exhibits:
+  - fund-tax-check
+  - a59-qaoa-finite-size
+  - sba-deal-check
+  - math-research
+  - doc-ai-eval-harness
+  - liftcert
+  - gerberview
+  - grounded-report-engine
+
+pinned_repos:
+  - math-research
+  - a59-qaoa-finite-size
+  - liftcert
+  - doc-ai-eval-harness
+  - grounded-report-engine
+  - gerberview
+
+shortlinks:
+  qaoa: https://github.com/SohaibAli9/a59-qaoa-finite-size
+  lean: https://github.com/SohaibAli9/math-research
+  liftcert: https://github.com/SohaibAli9/liftcert
+  fundtax: https://fundtaxcheck.com
+  sba: https://sbadealcheck.com
+  eval: https://github.com/SohaibAli9/doc-ai-eval-harness
+  olympus: https://olympuslabs.ink
+  resume: https://olympuslabs.ink/resume.pdf
+  github: https://github.com/SohaibAli9
+  linkedin: https://www.linkedin.com/in/sohaibali9
+  orcid: https://orcid.org/0009-0008-1829-9027
