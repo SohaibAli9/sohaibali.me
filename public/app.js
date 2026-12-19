@@ -188,10 +188,12 @@
 
     input.addEventListener("input", function () { active = 0; render(); });
     input.addEventListener("keydown", function (e) {
+      if (!dialog.open) return;
       if (e.key === "ArrowDown") { e.preventDefault(); if (shown.length) { active = (active + 1) % shown.length; mark(); } }
       else if (e.key === "ArrowUp") { e.preventDefault(); if (shown.length) { active = (active - 1 + shown.length) % shown.length; mark(); } }
       else if (e.key === "Enter") { e.preventDefault(); if (shown[active]) go(shown[active]); }
     });
+    dialog.addEventListener("close", function () { if (document.activeElement === input) input.blur(); });
     dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
     $$("[data-palette-open]").forEach(function (b) { b.addEventListener("click", open); });
 

@@ -10,7 +10,7 @@ Most useful domain questions do not need an LLM guessing from stale training wei
 
 That is the pattern behind two tools I shipped recently:
 
-- **[Fund Tax Check](https://fundtaxcheck.com)** ([dataset](https://github.com/SohaibAli9/fund-tax-check-data), [MCP](https://github.com/SohaibAli9/fund-tax-check-mcp)): extracts 2025 US government obligation percentages, CA/NY/CT 50% threshold flags, municipal state splits, and AMT percentages across 7 fund issuers, paired with a zero-upload browser-local 1099 workpaper engine.
+- **[Fund Tax Check](https://fundtaxcheck.com)** ([dataset](https://github.com/SohaibAli9/fund-tax-check-data), [MCP](https://github.com/SohaibAli9/fund-tax-check-mcp)): extracts 2025 US government obligation percentages, CA/NY/CT 50% threshold flags, municipal state splits, and AMT percentages across 16 fund issuers (3,227 verified funds), paired with a zero-upload browser-local 1099 workpaper engine.
 - **[SBA Deal Check](https://sbadealcheck.com)** ([dataset](https://github.com/SohaibAli9/sba-acquisition-data), [MCP](https://github.com/SohaibAli9/sba-deal-check-mcp)): deterministic SBA 7(a) SOP 50 10 8.1 pre-LOI stress testing and FOIA acquisition lender lookup, published in the Official MCP Registry.
 
 Three practical takeaways from running stateless Streamable HTTP MCP endpoints in production:

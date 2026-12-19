@@ -44,13 +44,15 @@ opening:
     - lead: Open data, live MCP.
       text: >
         Fund Tax Check publishes a [CC0 dataset](https://github.com/SohaibAli9/fund-tax-check-data)
-        across 7 fund issuers. SBA Deal Check pairs FOIA lender data with an
-        [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp) in the Official MCP Registry.
+        covering 3,227 funds across 16 issuers alongside a live MCP server. SBA Deal Check pairs
+        FOIA lender data with an [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp)
+        in the Official MCP Registry.
       commands: []
     - lead: Proofs you can rerun.
       text: >
-        Kourovka 20.52 is disproved in Lean 4 with zero `sorry`. The A59 bounds hold for
-        q = 3..20 and every n >= 1; the verifier first rejects 1,092 forged certificates.
+        Five Lean 4 formalizations are registered in the Palomar Registry (including Kourovka
+        20.52 and Lillo-Rosas 6.9 with zero `sorry`). The A59 bounds hold for q = 3..20 and
+        every n >= 1; the verifier first rejects 1,092 forged certificates.
       commands:
         - cmd: lake build Kourovka2052
           url: https://github.com/SohaibAli9/math-research
@@ -76,14 +78,14 @@ pillars:
 engineering:
   - slug: fund-tax-check
     title: Fund Tax Check
-    blurb: "State-tax lookup for US mutual funds and ETFs, with a CC0 dataset and a public MCP server."
+    blurb: "State-tax lookup for 3,227 US funds across 16 issuers, with a CC0 dataset and live MCP server."
     kind: Live Product · Open Data · MCP
     year: "2026"
     summary: >
       US mutual fund and ETF state-tax lookup (USGO %, CA/NY/CT 50% rules, muni splits, AMT %)
-      with a zero-upload browser-local 1099 workpaper engine, CC0 dataset across 7 issuers,
-      and a public remote MCP server.
-    metrics: "7 issuers · CC0 dataset · live MCP"
+      with a zero-upload browser-local 1099 workpaper engine, a CC0 dataset of 3,227 verified
+      funds across 16 issuers, and a stateless remote MCP server in the Official MCP Registry.
+    metrics: "16 issuers · 3,227 funds · CC0 + MCP"
     url: https://fundtaxcheck.com
     repo: https://github.com/SohaibAli9/fund-tax-check-data
     mcp_repo: https://github.com/SohaibAli9/fund-tax-check-mcp
@@ -226,17 +228,18 @@ research:
   - slug: math-research
     exhibit_title: Formal proofs in Lean 4
     title: Formal Proofs & Disproofs in Lean 4
-    blurb: "Lean 4 kernel-checked disproofs of Kourovka 20.52 and Lillo-Rosas 6.9, plus a proof of Kourovka 20.51."
-    venue: Kourovka Notebook · Open Conjectures
-    status: Lean 4 kernel-verified (unrefereed)
+    blurb: "Five Palomar Registry Lean 4 entries, including Kourovka 20.52 and 20.51, Lillo-Rosas 6.9, and 4-qubit semi-Clifford gates."
+    venue: Palomar Registry · Kourovka · Open Conjectures
+    status: 5 Palomar Registry entries (unrefereed)
     year: "2026"
     summary: >
-      Reproducible Lean 4 formalizations and adversarial audits for open mathematical
-      conjectures: disproof of Kourovka Problem 20.52 (m = 16,384 impossible; zero sorry,
-      zero native_decide), disproof of Lillo-Rosas Conjecture 6.9 (134-vertex tree plus
-      infinite family; zero sorry), and proof of Kourovka Problem 20.51 with restricted-range
-      Lean 4 verification.
-    metrics: "3 open conjectures · zero sorry · standard axioms"
+      Five Palomar Registry Lean 4 formalizations and adversarially audited proofs on open
+      conjectures: complete Lean 4 disproofs of Kourovka 20.52 (m = 16,384 impossible; zero
+      sorry, zero native_decide) and Lillo-Rosas 6.9 (134-vertex tree plus infinite family),
+      standalone Lean 4 verification of the 22-vertex graph F22 (chi_q = 3, chi = 4), proof of
+      Kourovka 20.51 with restricted-range Lean 4 verification, and C_5(4) subset GSC(4) at
+      four qubits and level five (30-page proof plus 9 Lean 4 targets).
+    metrics: "5 Palomar entries · zero sorry · standard axioms"
     url: https://github.com/SohaibAli9/math-research
     repo: https://github.com/SohaibAli9/math-research
     featured: true
