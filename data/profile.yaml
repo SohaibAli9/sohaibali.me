@@ -353,3 +353,44 @@ shortlinks:
   github: https://github.com/SohaibAli9
   linkedin: https://www.linkedin.com/in/sohaibali9
   orcid: https://orcid.org/0009-0008-1829-9027
+
+hire:
+  title: Hire and proof of work
+  headline: Applied AI Systems Engineer and Founding Engineer
+  lede: >
+    Applied AI Systems Engineer and Founding Engineer building code-verified AI pipelines,
+    MCP servers, eval harnesses, AI security and inline DLP, and high-throughput distributed backends.
+  availability_badge: Immediately available
+  availability_note: >
+    Full-time or contract. Global-remote (EOR or B2B via Olympus Labs, $100k+ USD floor) or
+    relocation with visa sponsorship.
+  target_roles:
+    - Applied AI Engineer
+    - AI Systems Engineer
+    - Founding Engineer
+    - ML Infrastructure Engineer
+  rubric:
+    - label: Target roles
+      detail: Applied AI Engineer, AI Systems Engineer, Founding Engineer, or ML Infrastructure roles.
+    - label: Availability
+      detail: Immediately available for full-time or contract work.
+    - label: Remote and compensation
+      detail: Global-remote via EOR or B2B through Olympus Labs, with a $100k+ USD compensation floor.
+    - label: Relocation and visas
+      detail: Open to relocation with visa sponsorship across EU Blue Card, UK Skilled Worker or Global Talent, UAE / Dubai, and US H-1B or O-1A.
+  proof_order:
+    - doc-ai-eval-harness
+    - actubench-audit
+    - fund-tax-check
+    - sba-deal-check
+    - field-ticket-desk
+    - grounded-report-engine
+    - gerberview
+    - math-research
+    - a59-qaoa-finite-size
+    - liftcert
+  verification_commands:
+    math-research:
+      - lake build Kourovka2052
+    a59-qaoa-finite-size:
+      - python3 -B checks/verify.py

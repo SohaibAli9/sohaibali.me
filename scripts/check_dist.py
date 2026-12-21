@@ -87,6 +87,9 @@ def main():
                 ET.parse(xml_path)
             except ET.ParseError as exc:
                 problems.append("%s invalid XML: %s" % (xml_rel, exc))
+    llms_path = os.path.join(DIST, "llms.txt")
+    if not os.path.isfile(llms_path) or not open(llms_path, encoding="utf-8").read().strip():
+        problems.append("missing or empty llms.txt")
     print("pages: %d, internal refs checked: %d, dash hits: %d, broken: %d"
           % (len(pages), checked, len(dash_hits), len(problems)))
     for line in dash_hits + problems:

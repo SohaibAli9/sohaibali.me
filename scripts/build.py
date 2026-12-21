@@ -37,8 +37,9 @@ PUBLIC = os.path.join(ROOT, "public")
 FORBIDDEN = ("\u2013", "\u2014")
 
 # Words that stay capitalised when a label is put into sentence case.
-PROPER = ("Open Quantum Problems", "Kourovka Notebook", "Lean 4", "Official MCP Registry", "Olympus Labs",
-          "Strategic Systems International", "Word", "PDF", "Python", "NumPy", "SciPy")
+PROPER = ("Open Quantum Problems", "Kourovka Notebook", "Kourovka", "Palomar Registry", "Palomar",
+          "Lean 4", "Official MCP Registry", "Olympus Labs", "Strategic Systems International",
+          "Word", "PDF", "Python", "NumPy", "SciPy")
 
 
 # ---- Data -------------------------------------------------------------------------------------
@@ -131,7 +132,11 @@ def joined(label):
     parts = segments(label)
     if not parts:
         return ""
-    return ", ".join([parts[0]] + [p[:1].lower() + p[1:] if re.match(r"[A-Z][a-z]+\b", p) else p for p in parts[1:]])
+    def lower_part(p):
+        if any(p.startswith(name) for name in PROPER):
+            return p
+        return p[:1].lower() + p[1:] if re.match(r"[A-Z][a-z]+\b", p) else p
+    return ", ".join([parts[0]] + [lower_part(p) for p in parts[1:]])
 
 
 def inline_md(text):
@@ -217,6 +222,7 @@ class Site:
         rows = [
             ("Home", "/", "Page"), ("Research", "/research/", "Page"),
             ("Engineering", "/engineering/", "Page"), ("Notes", "/notes/", "Page"),
+            ("Hire / Proof of work", "/hire/", "Page"), ("llms.txt", "/llms.txt", "Data"),
         ]
         for r in self.p["research"]:
             rows.append((r.get("exhibit_title", r["title"]), "/research/#" + r["slug"], "Research"))
@@ -249,6 +255,7 @@ class Site:
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{avatar}">
 <link rel="alternate" type="application/rss+xml" title="Notes | {name}" href="/feed.xml">
+<link rel="alternate" type="text/plain" title="LLM profile | {name}" href="/llms.txt">
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="{name}">
 <meta property="og:title" content="{title}">
@@ -269,7 +276,7 @@ class Site:
 
     def masthead(self, active):
         nav = [("Research", "/research/", "research"), ("Engineering", "/engineering/", "engineering"),
-               ("Notes", "/notes/", "notes"), ("GitHub", self.links["github"], None)]
+               ("Notes", "/notes/", "notes"), ("Hire", "/hire/", "hire"), ("GitHub", self.links["github"], None)]
         items = "".join('<a href="%s"%s>%s</a>' % (esc(h), ' aria-current="page"' if k and k == active else "", l)
                         for l, h, k in nav)
         return """<a class="skip" href="#main">Skip to content</a>
@@ -285,9 +292,10 @@ class Site:
            city=esc(self.me["city"]), nav=items)
 
     def colophon(self):
-        links = [("Email", "mailto:" + self.links["email"]), ("GitHub", self.links["github"]),
+        links = [("Hire", "/hire/"), ("Email", "mailto:" + self.links["email"]), ("GitHub", self.links["github"]),
                  ("LinkedIn", self.links["linkedin"]), ("ORCID", self.links["orcid"]),
-                 ("Olympus Labs", self.links["company"]), ("Resume", self.links["resume"])]
+                 ("Olympus Labs", self.links["company"]), ("Resume", self.links["resume"]),
+                 ("llms.txt", "/llms.txt")]
         return """<footer class="colophon">
   <p class="colo-name">{name}, {city}, {year}.</p>
   <ul class="colo-links">{links}</ul>
@@ -388,23 +396,28 @@ class Site:
     def facts(self, metrics):
         return '<ul class="facts">%s</ul>' % "".join("<li>%s</li>" % typo(s) for s in segments(metrics))
 
-    def entry(self, item, margin, links, heading="h3", brief=False, title=None):
+    def entry(self, item, margin, links, heading="h3", brief=False, title=None, commands=None):
         link_html = "".join('<li><a href="%s">%s</a></li>' % (esc(h), esc(l)) for l, h in links)
         body = typo(item["blurb"] if brief else item["summary"])
+        cmd_html = ""
+        if commands:
+            cmd_target = item.get("repo") or item["url"]
+            cmd_html = ('\n    <ul class="entry-cmds" aria-label="Verification commands">%s</ul>' % "".join(
+                '<li><a href="%s"><code>%s</code></a></li>' % (esc(cmd_target), esc(c)) for c in commands))
         return """<article class="entry" id="{slug}">
   <div class="entry-main">
     <{h} class="entry-title"><a href="{url}">{title}</a></{h}>
     <p class="entry-text">{body}</p>
-    {facts}
+    {facts}{cmds}
   </div>
   <aside class="entry-margin">
     {margin}
     <ul class="entry-links">{links}</ul>
   </aside>
 </article>""".format(slug=esc(item["slug"]), h=heading, url=esc(item["url"]), title=esc(item["title"]),
-                     body=body, facts=self.facts(item["metrics"]), margin=margin, links=link_html)
+                     body=body, facts=self.facts(item["metrics"]), cmds=cmd_html, margin=margin, links=link_html)
 
-    def eng_entry(self, e, heading="h3", brief=False):
+    def eng_entry(self, e, heading="h3", brief=False, commands=None):
         links = []
         if "github.com" not in e["url"]:
             links.append((host(e["url"]), e["url"]))
@@ -416,9 +429,9 @@ class Site:
         margin = '<p class="m-kind">{kind}</p><p class="m-year">{year}{live}</p>'.format(
             kind=esc(joined(e["kind"])), year=esc(e["year"]),
             live='<span class="live"><i aria-hidden="true"></i>Live now</span>' if live else "")
-        return self.entry(e, margin, links, heading, brief)
+        return self.entry(e, margin, links, heading, brief, commands=commands)
 
-    def res_entry(self, r, heading="h3", brief=False):
+    def res_entry(self, r, heading="h3", brief=False, commands=None):
         links = []
         if r.get("repo"):
             links.append(("Repository", r["repo"]))
@@ -426,7 +439,7 @@ class Site:
             links.append(("Read the exhibit", r["url"]))
         margin = '<p class="m-venue">{venue}</p><p class="m-status">{status}</p><p class="m-year">{year}</p>'.format(
             venue=esc(joined(r["venue"])), status=esc(sentence(r["status"])), year=esc(r["year"]))
-        return self.entry(dict(r, title=sentence(r["title"])), margin, links, heading, brief)
+        return self.entry(dict(r, title=sentence(r["title"])), margin, links, heading, brief, commands=commands)
 
     def record(self, full):
         rows = []
@@ -478,7 +491,7 @@ class Site:
   <h1 id="opening-h" class="vh">{name}</h1>
   <div class="opening-text">
     <p class="statement">{statement}</p>
-    <p class="byline">{name}. {role}. <a href="mailto:{email}">Write to me</a> or read the <a href="{resume}">resume</a>.</p>
+    <p class="byline">{name}. {role}. <a href="mailto:{email}">Write to me</a>, view the <a href="/hire/">proof of work</a>, or read the <a href="{resume}">resume</a>.</p>
   </div>
   <ol class="sidenotes" aria-label="Notes on the statement">
 {side}
@@ -622,11 +635,223 @@ class Site:
             self.page(path, "notes", "%s | %s" % (n["title"], self.me["name"]), n.get("summary", n["title"]),
                       main, "is-note", "article", ld, meta, n["date"])
 
+    def hire(self):
+        h = self.p.get("hire") or {}
+        eng_slugs = {e["slug"] for e in self.p["engineering"]}
+        cmds_map = h.get("verification_commands") or {}
+
+        proof_slugs = h.get("proof_order") or [x["slug"] for x in self.p["engineering"] + self.p["research"]]
+        proof_blocks = []
+        for slug in proof_slugs:
+            item = self.items.get(slug)
+            if not item:
+                continue
+            cmds = cmds_map.get(slug) or []
+            if slug in eng_slugs:
+                proof_blocks.append(self.eng_entry(item, "h3", brief=False, commands=cmds))
+            else:
+                proof_blocks.append(self.res_entry(item, "h3", brief=False, commands=cmds))
+
+        rubric_rows = "".join(
+            '<div class="rec"><dt>{label}</dt><dd>{detail}</dd></div>'.format(
+                label=esc(r["label"]), detail=typo(r["detail"])
+            )
+            for r in h.get("rubric", [])
+        )
+        contact_rows = (
+            '<div class="rec"><dt>Email</dt><dd><a href="mailto:{email}">{email}</a> '
+            '<button type="button" class="copy hire-copy" data-copy="{email}">Copy email</button>'
+            '<span class="copy-status" role="status" aria-live="polite"></span></dd></div>'
+            '<div class="rec"><dt>Resume</dt><dd><a href="{resume}">Download PDF ({resume_host})</a></dd></div>'
+            '<div class="rec"><dt>Profiles</dt><dd><ul class="hire-inline-links">'
+            '<li><a href="{github}">GitHub</a></li>'
+            '<li><a href="{linkedin}">LinkedIn</a></li>'
+            '<li><a href="{orcid}">ORCID</a></li>'
+            '<li><a href="{company}">Olympus Labs</a></li>'
+            '</ul></dd></div>'
+            '<div class="rec"><dt>Machine-readable</dt><dd><a href="/llms.txt">sohaibali.me/llms.txt</a> '
+            'lists target roles, verified metrics, public repo URLs, and offline verification commands in plain text.</dd></div>'
+        ).format(
+            email=esc(self.links["email"]),
+            resume=esc(self.links["resume"]),
+            resume_host=esc(host(self.links["resume"])),
+            github=esc(self.links["github"]),
+            linkedin=esc(self.links["linkedin"]),
+            orcid=esc(self.links["orcid"]),
+            company=esc(self.links["company"]),
+        )
+
+        main = """<header class="page-head hire-head">
+  <div>
+    <h1>{title}</h1>
+    <p class="lede">{lede}</p>
+  </div>
+  <aside class="page-aside hire-aside" aria-label="Availability and direct links">
+    <p class="hire-status"><i aria-hidden="true"></i>{badge}</p>
+    <p class="hire-note">{note}</p>
+    <ul class="hire-links">
+      <li><a href="mailto:{email}">{email}</a></li>
+      <li><a href="{resume}">Resume PDF</a></li>
+      <li><a href="{github}">GitHub</a></li>
+      <li><a href="{linkedin}">LinkedIn</a></li>
+      <li><a href="{orcid}">ORCID</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul>
+  </aside>
+</header>
+
+<section class="sec" aria-labelledby="rubric-h">
+{rubric_head}
+<dl class="record">{rubric_rows}</dl>
+</section>
+
+<section class="sec" aria-labelledby="proof-h">
+{proof_head}
+{proof_entries}
+</section>
+
+<section class="sec" aria-labelledby="prod-h">
+{prod_head}
+{record}
+</section>
+
+<section class="sec" aria-labelledby="contact-h">
+{contact_head}
+<dl class="record">{contact_rows}</dl>
+</section>""".format(
+            title=esc(h.get("title", "Hire and proof of work")),
+            lede=typo(h.get("lede", self.me["bio"])),
+            badge=esc(h.get("availability_badge", "Immediately available")),
+            note=typo(h.get("availability_note", "")),
+            email=esc(self.links["email"]),
+            resume=esc(self.links["resume"]),
+            github=esc(self.links["github"]),
+            linkedin=esc(self.links["linkedin"]),
+            orcid=esc(self.links["orcid"]),
+            rubric_head=self.section_head("rubric-h", "What I am looking for",
+                                          "Clear scope for recruiting teams, founders, and hiring managers."),
+            rubric_rows=rubric_rows,
+            proof_head=self.section_head("proof-h", "Verifiable proof of work",
+                                         "Public code, live products, evals, and reproducible formal proofs."),
+            proof_entries="\n".join(proof_blocks),
+            prod_head=self.section_head("prod-h", "Production and open-source record",
+                                        "Public and anonymized client systems, prior industrial backend work, and upstream PRs."),
+            record=self.record(full=True),
+            contact_head=self.section_head("contact-h", "Direct contact",
+                                           "Based in %s (%s). Replies within one business day." % (
+                                               esc(self.me["city"]), esc(self.me["timezone"]))),
+            contact_rows=contact_rows,
+        )
+        desc = "%s: %s" % (self.me["name"], h.get("lede", self.me["bio"]))
+        self.page("/hire/", "hire", "Hire | %s" % self.me["name"], desc, main, "is-hire")
+
+    def llms_txt(self):
+        me, links = self.me, self.links
+        h = self.p.get("hire") or {}
+        cmds_map = h.get("verification_commands") or {}
+
+        lines = [
+            "# %s" % me["name"],
+            "",
+            "> %s" % h.get("lede", me["bio"]),
+            "",
+            "Canonical website: %s" % me["url"],
+            "Hire / proof-of-work dossier: %s" % self.url("/hire/"),
+            "Location: %s (%s)" % (me["city"], me["timezone"]),
+            "Updated: %s" % self.today.isoformat(),
+            "",
+            "## Target Roles and Availability",
+            "",
+        ]
+        if h.get("target_roles"):
+            lines.append("- Target role titles: %s" % ", ".join(h["target_roles"]))
+        for r in h.get("rubric", []):
+            if r["label"].lower() == "target roles":
+                continue
+            lines.append("- %s: %s" % (r["label"], r["detail"]))
+
+        lines += [
+            "",
+            "## Key URLs and Contact",
+            "",
+            "- Website: %s" % links["website"],
+            "- Proof of work and hiring dossier: %s" % self.url("/hire/"),
+            "- Resume PDF: %s" % links["resume"],
+            "- Email: %s" % links["email"],
+            "- GitHub: %s" % links["github"],
+            "- LinkedIn: %s" % links["linkedin"],
+            "- ORCID: %s" % links["orcid"],
+            "- Company (Olympus Labs): %s" % links["company"],
+            "- Engineering index: %s" % self.url("/engineering/"),
+            "- Research index: %s" % self.url("/research/"),
+            "- Notes RSS feed: %s" % self.url("/feed.xml"),
+            "",
+            "## Verified Engineering Proof of Work",
+            "",
+        ]
+        for e in self.p["engineering"]:
+            extras = []
+            if e.get("repo") and e["repo"] != e["url"]:
+                extras.append("repo: %s" % e["repo"])
+            if e.get("mcp_repo"):
+                extras.append("mcp_repo: %s" % e["mcp_repo"])
+            extra_str = (" (%s)" % "; ".join(extras)) if extras else ""
+            lines.append("- [%s](%s)%s: %s Metrics: %s." % (
+                e["title"], e["url"], extra_str, e["summary"], e["metrics"].replace(" \u00b7 ", "; ")
+            ))
+
+        lines += [
+            "",
+            "## Independent Research and Reproducible Verification",
+            "",
+        ]
+        for r in self.p["research"]:
+            cmds = cmds_map.get(r["slug"]) or []
+            cmd_str = (" Offline verification: `%s`." % "`, `".join(cmds)) if cmds else ""
+            lines.append("- [%s](%s) (%s, %s): %s Metrics: %s.%s" % (
+                r["title"], r["url"], r["venue"].replace(" \u00b7 ", ", "), r["status"],
+                r["summary"], r["metrics"].replace(" \u00b7 ", "; "), cmd_str
+            ))
+
+        lines += [
+            "",
+            "## Offline Verification Commands",
+            "",
+        ]
+        for slug, cmds in cmds_map.items():
+            item = self.items.get(slug)
+            if not item or not cmds:
+                continue
+            repo_url = item.get("repo") or item["url"]
+            lines.append("- %s (%s): %s" % (
+                item["title"], repo_url, ", ".join("`%s`" % c for c in cmds)
+            ))
+
+        lines += [
+            "",
+            "## Production and Open-Source Record",
+            "",
+        ]
+        for item in self.p.get("production_highlights", []):
+            lines.append("- %s: %s" % (item["area"], item["detail"]))
+
+        lines += [
+            "",
+            "## Notes",
+            "",
+        ]
+        for n in self.notes:
+            lines.append("- [%s](%s) (%s): %s" % (
+                n["title"], self.url("/notes/%s/" % n["slug"]), n["date"], n.get("summary", "")
+            ))
+
+        write(os.path.join(DIST, "llms.txt"), "\n".join(lines) + "\n")
+
     def not_found(self):
         main = """<section class="lost">
   <h1>This page is not in the index.</h1>
   <p class="lede">The address may be mistyped, or a short link may have been retired. Press <kbd>/</kbd> to search, or start from one of these.</p>
-  <ul class="lost-links"><li><a href="/">Home</a></li><li><a href="/research/">Research</a></li><li><a href="/engineering/">Engineering</a></li><li><a href="/notes/">Notes</a></li></ul>
+  <ul class="lost-links"><li><a href="/">Home</a></li><li><a href="/research/">Research</a></li><li><a href="/engineering/">Engineering</a></li><li><a href="/notes/">Notes</a></li><li><a href="/hire/">Hire</a></li></ul>
 </section>"""
         self.page("/404.html", None, "Page not found | %s" % self.me["name"],
                   "This page does not exist on %s." % self.me["domain"], main, "is-lost",
@@ -691,9 +916,9 @@ class Site:
 
     def github_readme(self):
         me, links = self.me, self.links
-        social = " · ".join(["[website](%s)" % links["website"], "[linkedin](%s)" % links["linkedin"],
-                             "[orcid](%s)" % links["orcid"], "[olympus labs](%s)" % links["company"],
-                             "[email](mailto:%s)" % links["email"]])
+        social = " · ".join(["[website](%s)" % links["website"], "[hire](%s)" % self.url("/hire/"),
+                             "[linkedin](%s)" % links["linkedin"], "[orcid](%s)" % links["orcid"],
+                             "[olympus labs](%s)" % links["company"], "[email](mailto:%s)" % links["email"]])
 
         def line(item, extras):
             more = ", ".join("[%s](%s)" % (l, h) for l, h in extras if h)
@@ -749,10 +974,12 @@ More work, notes, and live demos at **[{domain}]({url})**.
         self.research()
         self.engineering()
         self.notes_pages()
+        self.hire()
         self.not_found()
         self.shortlinks()
         self.robots_and_sitemap()
         self.rss_feed()
+        self.llms_txt()
         self.github_readme()
 
 

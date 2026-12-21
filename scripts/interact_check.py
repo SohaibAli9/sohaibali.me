@@ -114,7 +114,7 @@ def main():
             check(mobile.eval_on_selector_all(".sn.is-open", "l => l.map(e => e.dataset.fn).join()") == "2", "tapping [2] swaps to note 2")
             overflow = mobile.evaluate("document.documentElement.scrollWidth - innerWidth")
             check(overflow <= 0, "no horizontal overflow at 390px (%dpx)" % overflow)
-            for path in ("/research/", "/engineering/", "/notes/", "/notes/verifying-open-math-offline/", "/404.html"):
+            for path in ("/research/", "/engineering/", "/notes/", "/hire/", "/notes/verifying-open-math-offline/", "/404.html"):
                 mobile.goto(BASE + path)
                 ov = mobile.evaluate("document.documentElement.scrollWidth - innerWidth")
                 check(ov <= 0, "no horizontal overflow on %s (%dpx)" % (path, ov))
