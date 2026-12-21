@@ -301,6 +301,8 @@ figcaption {
 .rec dt { font: 400 17px/1.35 var(--serif); color: var(--ink); }
 .rec dt span { display: block; margin-top: 0.15rem; font: 400 12px/1.4 var(--mono); color: var(--ink-3); }
 .rec dd { font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+.rec dd a { color: var(--ink); }
+.rec dd code { font-size: 0.86em; }
 
 /* ---- Notes list --------------------------------------------------------------------------- */
 

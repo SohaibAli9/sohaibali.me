@@ -643,24 +643,45 @@ class Site:
         h = self.p.get("hire") or {}
         eng_slugs = {e["slug"] for e in self.p["engineering"]}
         cmds_map = h.get("verification_commands") or {}
+        overrides = h.get("hire_summaries") or {}
 
-        proof_slugs = h.get("proof_order") or [x["slug"] for x in self.p["engineering"] + self.p["research"]]
-        proof_blocks = []
-        for slug in proof_slugs:
-            item = self.items.get(slug)
-            if not item:
-                continue
-            cmds = cmds_map.get(slug) or []
-            if slug in eng_slugs:
-                proof_blocks.append(self.eng_entry(item, "h3", brief=False, commands=cmds))
-            else:
-                proof_blocks.append(self.res_entry(item, "h3", brief=False, commands=cmds))
+        def render_proof_list(slugs):
+            blocks = []
+            for slug in slugs:
+                item = self.items.get(slug)
+                if not item:
+                    continue
+                if slug in overrides:
+                    item = dict(item, summary=overrides[slug])
+                cmds = cmds_map.get(slug) or []
+                if slug in eng_slugs:
+                    blocks.append(self.eng_entry(item, "h3", brief=False, commands=cmds))
+                else:
+                    blocks.append(self.res_entry(item, "h3", brief=False, commands=cmds))
+            return "\n".join(blocks)
 
         rubric_rows = "".join(
             '<div class="rec"><dt>{label}</dt><dd>{detail}</dd></div>'.format(
                 label=esc(r["label"]), detail=typo(r["detail"])
             )
             for r in h.get("rubric", [])
+        )
+        prod_rows = "".join(
+            '<div class="rec"><dt>{label}{aside}</dt><dd>{detail}</dd></div>'.format(
+                label=esc(r["label"]),
+                aside=('<span>%s</span>' % esc(r["aside"])) if r.get("aside") else "",
+                detail=typo(r["detail"]),
+            )
+            for r in h.get("production_lead", [])
+        )
+        formal = h.get("formal_rigor") or {}
+        formal_rows = "".join(
+            '<div class="rec"><dt>{label}{aside}</dt><dd>{detail}</dd></div>'.format(
+                label=esc(r["label"]),
+                aside=('<span>%s</span>' % esc(r["aside"])) if r.get("aside") else "",
+                detail=inline_md(r["detail"]),
+            )
+            for r in formal.get("items", [])
         )
         contact_rows = (
             '<div class="rec"><dt>Email</dt><dd><a href="mailto:{email}">{email}</a> '
@@ -709,14 +730,24 @@ class Site:
 <dl class="record">{rubric_rows}</dl>
 </section>
 
-<section class="sec" aria-labelledby="proof-h">
-{proof_head}
-{proof_entries}
-</section>
-
 <section class="sec" aria-labelledby="prod-h">
 {prod_head}
-{record}
+<dl class="record">{prod_rows}</dl>
+</section>
+
+<section class="sec" aria-labelledby="flagship-h">
+{flagship_head}
+{flagship_entries}
+</section>
+
+<section class="sec" aria-labelledby="products-h">
+{products_head}
+{product_entries}
+</section>
+
+<section class="sec" aria-labelledby="formal-h">
+{formal_head}
+<dl class="record">{formal_rows}</dl>
 </section>
 
 <section class="sec" aria-labelledby="contact-h">
@@ -735,12 +766,18 @@ class Site:
             rubric_head=self.section_head("rubric-h", "What I am looking for",
                                           "Clear scope for recruiting teams, founders, and hiring managers."),
             rubric_rows=rubric_rows,
-            proof_head=self.section_head("proof-h", "Verifiable proof of work",
-                                         "Public code, live products, evals, and reproducible formal proofs."),
-            proof_entries="\n".join(proof_blocks),
-            prod_head=self.section_head("prod-h", "Production and open-source record",
-                                        "Public and anonymized client systems, prior industrial backend work, and upstream PRs."),
-            record=self.record(full=True),
+            prod_head=self.section_head("prod-h", "Production systems run at scale",
+                                        "Distributed backends and live AI extraction run in production."),
+            prod_rows=prod_rows,
+            flagship_head=self.section_head("flagship-h", "Evaluations and checked pipelines",
+                                            "Lead public exhibits: cost-aware routing, LLM judge audits, and zero-error OCR."),
+            flagship_entries=render_proof_list(h.get("flagship_proof") or []),
+            products_head=self.section_head("products-h", "Live products and open tooling",
+                                            "Production web apps, Official MCP Registry servers, and client-side tools."),
+            product_entries=render_proof_list(h.get("product_proof") or []),
+            formal_head=self.section_head("formal-h", "Formal verification and rigor",
+                                          inline_md(formal.get("aside", ""))),
+            formal_rows=formal_rows,
             contact_head=self.section_head("contact-h", "Direct contact",
                                            "Based in %s (%s). Replies within one business day." % (
                                                esc(self.me["city"]), esc(self.me["timezone"]))),
@@ -837,6 +874,7 @@ class Site:
             "",
             "## Production and Open-Source Record",
             "",
+            "- Timeline clarity: Senior Software Engineer at Strategic Systems International (Jul 2023 to Sep 2026); Olympus Labs client contracts ran alongside SSI from Apr 2024 and full-time from Sep 2026.",
         ]
         for item in self.p.get("production_highlights", []):
             lines.append("- %s: %s" % (item["area"], item["detail"]))

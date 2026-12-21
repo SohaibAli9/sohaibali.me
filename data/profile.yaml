@@ -333,7 +333,7 @@ production_highlights:
       27,596 scanned corporate annual reports (1900-1945) extracted with page provenance for
       accounting faculty at the University of Tennessee, Knoxville; healthcare EOB pipeline for
       PatientStudio (5,000+ claims, ~95% field accuracy, 15 min -> under 1 min).
-  - area: Industrial IoT (Strategic Systems International, 2023-2026)
+  - area: Industrial IoT (Strategic Systems International, Jul 2023 to Sep 2026)
     detail: >
       Senior Software Engineer on a 13-service Azure IoT pipeline streaming 40,000+ telemetry
       events/sec into TimescaleDB at <100 ms latency. Migrated 14 .NET Framework services to
@@ -399,12 +399,11 @@ hire:
   title: Hire and proof of work
   headline: Applied AI Systems Engineer and Founding Engineer
   lede: >
-    Applied AI Systems Engineer and Founding Engineer building code-verified AI pipelines,
-    MCP servers, eval harnesses, AI security and inline DLP, and high-throughput distributed backends.
+    I build AI pipelines whose outputs are checked in code, and I can prove they work.
   availability_badge: Immediately available
   availability_note: >
-    Full-time or contract. Global-remote (EOR or B2B via Olympus Labs, $100k+ USD floor) or
-    relocation with visa sponsorship.
+    Applied AI, AI Systems, Founding Engineer, or ML Infrastructure. Full-time or contract;
+    global-remote or relocation with visa sponsorship.
   target_roles:
     - Applied AI Engineer
     - AI Systems Engineer
@@ -419,18 +418,83 @@ hire:
       detail: Global-remote via EOR or B2B through Olympus Labs, with a $100k+ USD compensation floor.
     - label: Relocation and visas
       detail: Open to relocation with visa sponsorship across EU Blue Card, UK Skilled Worker or Global Talent, UAE / Dubai, and US H-1B or O-1A.
-  proof_order:
+  production_lead:
+    - label: 40,000+ events/sec Azure IoT platform
+      aside: Strategic Systems International, Jul 2023 to Sep 2026
+      detail: >
+        Senior Software Engineer on a 13-service Azure IoT pipeline streaming 40,000+ telemetry
+        events/sec into TimescaleDB at under 100 ms latency. Migrated 14 legacy .NET Framework
+        services to containerized .NET 8 (cutting infrastructure cost by 35%) and reduced live
+        dashboard queries from 90 seconds to 2 seconds.
+    - label: 5,000+ insurance claims extraction pipeline
+      aside: PatientStudio, Aug 2024 to May 2026
+      detail: >
+        Architected and shipped a Python and FastAPI extraction service on Google Cloud Run
+        reading line-item healthcare EOB claims across 28 payer layouts. Processed 5,000+ claims
+        at about 95% field accuracy, cutting manual entry from 15 minutes to under 1 minute per claim.
+    - label: Production client and open-source record
+      aside: Olympus Labs (client contracts alongside SSI from Apr 2024; full-time from Sep 2026)
+      detail: >
+        Delivered anonymized production systems including a JVM and Rust inline DLP scanner
+        guarding enterprise AI agents, a FastAPI + RabbitMQ residential plan reader (17/17 rooms,
+        0.96% scale error), an AWS EC2 GPU OCR pipeline across 35,000 plant engineering drawings,
+        and 27,596 historical annual reports (1900 to 1945) extracted with page provenance for
+        accounting faculty at the University of Tennessee, Knoxville. Merged upstream fix in
+        pingdotgg/t3code (#34621); placed 223rd of 4,448 worldwide in HackerRank Orchestrate (Dec 2026).
+  flagship_proof:
     - doc-ai-eval-harness
     - actubench-audit
+    - field-ticket-desk
+  product_proof:
     - fund-tax-check
     - sba-deal-check
-    - field-ticket-desk
     - grounded-report-engine
     - gerberview
-    - teorth-optimization-bounds
-    - liftcert
-    - math-research
-    - a59-qaoa-finite-size
+  hire_summaries:
+    doc-ai-eval-harness: >
+      Without an evaluation harness, teams send every document page to a single frontier model,
+      pay $11.91 per 1,000 regions, and still miss silent formula and table errors. This harness
+      evaluates each document class, blocks regressions, and routes two cheap readers with
+      fallback OCR only when they disagree, matching top-model accuracy (80.0% formula match,
+      0.930 TEDS table accuracy on OmniDocBench) at $3.26 per 1,000 regions (72% cheaper).
+    actubench-audit: >
+      Rebuilt the LLM judge behind a 200-question actuarial benchmark and exposed silent grading
+      bugs: hedged wrong answers passed 11 of 12 numeric items and grader-directed notes passed
+      9 of 12. Adding two rubric sentences drove both failure modes to 0 of 12 while correct
+      answers kept passing.
+  formal_rigor:
+    aside: >
+      Why this matters for a startup: I do not trust a result until a machine checks it.
+      Full manuscripts live on [Research](/research/).
+    items:
+      - label: "Terence Tao's optimizationproblems"
+        aside: 2 merged upstream PRs
+        detail: >
+          Improved lower bounds merged into `teorth/optimizationproblems`:
+          [PR #976](https://github.com/teorth/optimizationproblems/pull/976) raised problem 3e to
+          1.2725583638973314* and [PR #977](https://github.com/teorth/optimizationproblems/pull/977)
+          raised problem 51a to 0.58507881967451359318*.
+      - label: Unitary Foundation qLDPC challenge
+        aside: 11 merged PRs + LiftCert
+        detail: >
+          Merged 9 `pair-partition-cpm` quantum error-correcting codes (`[[600,120,8]]` through
+          `[[800,160,8]]`) and 2 exact HiGHS MILP distance certifications
+          ([#11447](https://github.com/unitaryfoundation/qldpc-challenge/pull/11447),
+          [#11448](https://github.com/unitaryfoundation/qldpc-challenge/pull/11448)), backed by
+          the open Python library [liftcert](https://github.com/SohaibAli9/liftcert).
+      - label: Lean 4 machine-checked proofs
+        aside: 5 Palomar Registry entries
+        detail: >
+          Zero-`sorry` formal disproofs and verifications in
+          [math-research](https://github.com/SohaibAli9/math-research), including Kourovka 20.52
+          and Lillo-Rosas 6.9. Reproducible offline with `lake build Kourovka2052`.
+      - label: QAOA finite-size bounds
+        aside: Open Quantum Problems A59
+        detail: >
+          Certified bounds for q = 3..20 and all n >= 1 in
+          [a59-qaoa-finite-size](https://github.com/SohaibAli9/a59-qaoa-finite-size)
+          ([Issue #151](https://github.com/jpbruneton/open_quantum_problems/issues/151)), with an
+          offline verifier that first rejects 1,092 forged certificates (`python3 -B checks/verify.py`).
   verification_commands:
     math-research:
       - lake build Kourovka2052
