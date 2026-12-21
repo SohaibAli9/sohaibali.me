@@ -48,11 +48,15 @@ opening:
         FOIA lender data with an [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp)
         in the Official MCP Registry.
       commands: []
-    - lead: Proofs you can rerun.
+    - lead: Proofs merged upstream.
       text: >
-        Five Lean 4 formalizations are registered in the Palomar Registry (including Kourovka
-        20.52 and Lillo-Rosas 6.9 with zero `sorry`). The A59 bounds hold for q = 3..20 and
-        every n >= 1; the verifier first rejects 1,092 forged certificates.
+        Two lower-bound improvements merged into Terence Tao's
+        [optimizationproblems](https://github.com/teorth/optimizationproblems/pull/976)
+        ([#976](https://github.com/teorth/optimizationproblems/pull/976),
+        [#977](https://github.com/teorth/optimizationproblems/pull/977)), 11 PRs merged into
+        Unitary Foundation's [qldpc-challenge](https://github.com/unitaryfoundation/qldpc-challenge/pull/11447),
+        five Lean 4 entries in the Palomar Registry, and A59 QAOA bounds for q = 3..20
+        (1,092 forged-certificate controls).
       commands:
         - cmd: lake build Kourovka2052
           url: https://github.com/SohaibAli9/math-research
@@ -186,7 +190,7 @@ engineering:
     url: https://github.com/SohaibAli9/gerberview
     repo: https://github.com/SohaibAli9/gerberview
     featured: true
-    github_readme: true
+    github_readme: false
     accent: "#6ee7b7"
 
   - slug: axon
@@ -221,6 +225,9 @@ research:
     metrics: "q = 3..20 all n >= 1 · tail for all q >= 3"
     url: https://github.com/SohaibAli9/a59-qaoa-finite-size
     repo: https://github.com/SohaibAli9/a59-qaoa-finite-size
+    upstream_links:
+      - label: "Open Quantum Problems #151"
+        url: https://github.com/jpbruneton/open_quantum_problems/issues/151
     featured: true
     github_readme: true
     accent: "#f59e6c"
@@ -246,19 +253,50 @@ research:
     github_readme: true
     accent: "#fb923c"
 
+  - slug: teorth-optimization-bounds
+    title: "Optimization Problem Lower Bounds (teorth/optimizationproblems)"
+    blurb: "Two merged lower-bound improvements in Terence Tao's optimizationproblems repository (#976, #977)."
+    venue: Terence Tao · teorth/optimizationproblems
+    status: 2 merged upstream PRs
+    year: "2026"
+    summary: >
+      Two verified lower-bound improvements merged upstream into Terence Tao's
+      teorth/optimizationproblems repository: PR #976 improved problem 3e to
+      1.2725583638973314* ([Ali2026-3e]) and PR #977 improved problem 51a to
+      0.58507881967451359318* ([Ali2026-51a]).
+    metrics: "2 merged PRs · 3e (1.272558*) · 51a (0.585078*)"
+    url: https://github.com/teorth/optimizationproblems/pull/976
+    repo: null
+    upstream_links:
+      - label: "PR #976 (problem 3e)"
+        url: https://github.com/teorth/optimizationproblems/pull/976
+      - label: "PR #977 (problem 51a)"
+        url: https://github.com/teorth/optimizationproblems/pull/977
+    featured: true
+    github_readme: true
+    accent: "#f59e0b"
+
   - slug: liftcert
-    title: "LiftCert: Cyclic-Lift CSS qLDPC Codes"
-    blurb: "Recover, relift, and certify cyclic-lift CSS qLDPC codes in pure NumPy and SciPy."
-    venue: Quantum Error Correction
-    status: Open Python toolkit
+    title: "LiftCert & qLDPC Challenge Submissions"
+    blurb: "Recover, relift, and certify cyclic-lift CSS qLDPC codes; backed 11 merged PRs to Unitary Foundation's qldpc-challenge."
+    venue: Unitary Foundation · qldpc-challenge
+    status: 11 merged PRs + open Python toolkit
     year: "2026"
     summary: >
       Pure NumPy and SciPy library to recover cyclic-lift templates directly from parity
       checks via backtracking automorphism search, relift pair-partition CPM templates to
       any Z_m while preserving commutation by construction, and certify exact code distance.
-    metrics: "Recover · relift · certify qLDPC"
+      Backed 11 merged PRs to unitaryfoundation/qldpc-challenge: 9 pair-partition-cpm codes
+      ([[600,120,8]] through [[800,160,8]]) and 2 exact HiGHS MILP distance certifications
+      with Z_30 and Z_31 orbit reduction (#11447, #11448).
+    metrics: "11 merged PRs · 9 codes + 2 exact MILP certs"
     url: https://github.com/SohaibAli9/liftcert
     repo: https://github.com/SohaibAli9/liftcert
+    upstream_links:
+      - label: "MILP cert #11447"
+        url: https://github.com/unitaryfoundation/qldpc-challenge/pull/11447
+      - label: "MILP cert #11448"
+        url: https://github.com/unitaryfoundation/qldpc-challenge/pull/11448
     featured: true
     github_readme: true
     accent: "#f472b6"
@@ -302,8 +340,11 @@ production_highlights:
       containerized .NET 8 (35% lower infra cost) and cut dashboard queries from 90 s to 2 s.
   - area: Open Source & Competitions
     detail: >
-      Merged upstream fix in pingdotgg/t3code (#34621). Placed 223rd of 4,448 worldwide in
-      HackerRank Orchestrate (Dec 2026), scoring 25.4/30 on Output CSV (winner: 25.5).
+      Merged 2 lower-bound PRs into Terence Tao's teorth/optimizationproblems (#976, #977),
+      11 PRs into Unitary Foundation's unitaryfoundation/qldpc-challenge (9 qLDPC codes plus
+      2 exact HiGHS MILP certifications), and an upstream fix in pingdotgg/t3code (#34621).
+      Placed 223rd of 4,448 worldwide in HackerRank Orchestrate (Dec 2026), scoring 25.4/30
+      on Output CSV (winner: 25.5).
 
 # Curated homepage plates (cap at 4 or 6; eye-on-the-ball rule).
 # Regenerate any plate with: python3 scripts/prepare_plates.py <slug>
@@ -386,9 +427,10 @@ hire:
     - field-ticket-desk
     - grounded-report-engine
     - gerberview
+    - teorth-optimization-bounds
+    - liftcert
     - math-research
     - a59-qaoa-finite-size
-    - liftcert
   verification_commands:
     math-research:
       - lake build Kourovka2052

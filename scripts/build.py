@@ -38,6 +38,7 @@ FORBIDDEN = ("\u2013", "\u2014")
 
 # Words that stay capitalised when a label is put into sentence case.
 PROPER = ("Open Quantum Problems", "Kourovka Notebook", "Kourovka", "Palomar Registry", "Palomar",
+          "Terence Tao", "Unitary Foundation", "HiGHS", "MILP", "CPM", "qLDPC", "LiftCert",
           "Lean 4", "Official MCP Registry", "Olympus Labs", "Strategic Systems International",
           "Word", "PDF", "Python", "NumPy", "SciPy")
 
@@ -435,7 +436,10 @@ class Site:
         links = []
         if r.get("repo"):
             links.append(("Repository", r["repo"]))
-        if r.get("url") and r["url"] != r.get("repo"):
+        upstream = r.get("upstream_links") or []
+        for u in upstream:
+            links.append((u["label"], u["url"]))
+        if r.get("url") and r["url"] != r.get("repo") and not any(u["url"] == r["url"] for u in upstream):
             links.append(("Read the exhibit", r["url"]))
         margin = '<p class="m-venue">{venue}</p><p class="m-status">{status}</p><p class="m-year">{year}</p>'.format(
             venue=esc(joined(r["venue"])), status=esc(sentence(r["status"])), year=esc(r["year"]))
@@ -808,9 +812,11 @@ class Site:
         for r in self.p["research"]:
             cmds = cmds_map.get(r["slug"]) or []
             cmd_str = (" Offline verification: `%s`." % "`, `".join(cmds)) if cmds else ""
-            lines.append("- [%s](%s) (%s, %s): %s Metrics: %s.%s" % (
+            upstream = r.get("upstream_links") or []
+            up_str = (" Upstream: %s." % ", ".join("[%s](%s)" % (u["label"], u["url"]) for u in upstream)) if upstream else ""
+            lines.append("- [%s](%s) (%s, %s): %s Metrics: %s.%s%s" % (
                 r["title"], r["url"], r["venue"].replace(" \u00b7 ", ", "), r["status"],
-                r["summary"], r["metrics"].replace(" \u00b7 ", "; "), cmd_str
+                r["summary"], r["metrics"].replace(" \u00b7 ", "; "), up_str, cmd_str
             ))
 
         lines += [
@@ -927,7 +933,8 @@ class Site:
         eng = [line(e, [("data" if (e.get("repo") or "").endswith("-data") else "code",
                          e.get("repo") if e.get("repo") != e["url"] else None), ("mcp", e.get("mcp_repo"))])
                for e in self.p["engineering"] if e.get("github_readme")]
-        res = [line(r, [("code", r.get("repo") if r.get("repo") != r["url"] else None)])
+        res = [line(r, [("code", r.get("repo") if r.get("repo") != r["url"] else None)]
+                    + [(u["label"], u["url"]) for u in (r.get("upstream_links") or []) if u["url"] != r["url"]])
                for r in self.p["research"] if r.get("github_readme")]
         text = """<!-- Generated from data/profile.yaml by the site build. Edit there, not here. -->
 
