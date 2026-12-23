@@ -198,7 +198,8 @@
     $$("[data-palette-open]").forEach(function (b) { b.addEventListener("click", open); });
 
     document.addEventListener("keydown", function (e) {
-      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+      var el = document.activeElement;
+      var typing = el && !dialog.contains(el) && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); dialog.open ? dialog.close() : open(); }
       else if (e.key === "/" && !typing && !dialog.open) { e.preventDefault(); open(); }
     });

@@ -45,8 +45,8 @@ opening:
       text: >
         Fund Tax Check publishes a [CC0 dataset](https://github.com/SohaibAli9/fund-tax-check-data)
         covering 3,227 funds across 16 issuers alongside a live MCP server. SBA Deal Check pairs
-        FOIA lender data with an [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp)
-        in the Official MCP Registry.
+        48,902 FOIA acquisition loans (CC0) with an
+        [MCP server](https://github.com/SohaibAli9/sba-deal-check-mcp) in the Official MCP Registry.
       commands: []
     - lead: Proofs merged upstream.
       text: >
@@ -99,13 +99,14 @@ engineering:
 
   - slug: sba-deal-check
     title: SBA Deal Check
-    blurb: "SBA 7(a) pre-LOI deal stress-tester and FOIA lender lookup, listed in the Official MCP Registry."
+    blurb: "SBA 7(a) pre-LOI deal stress-tester and 48,902-loan FOIA lender lookup, with a CC0 dataset and live MCP server."
     kind: Live Product · Open Data · MCP
     year: "2026"
     summary: >
-      Deterministic SBA 7(a) SOP 50 10 8.1 pre-LOI deal stress-tester and FOIA acquisition
-      lender lookup, shipped web-first and registered in the Official MCP Registry.
-    metrics: "FOIA dataset · Official MCP Registry"
+      Deterministic SBA 7(a) SOP 50 10 8.1 pre-LOI deal stress-tester, acquisition calculators,
+      and CC0 FOIA lender dataset covering 48,902 change-of-ownership loans, shipped web-first
+      with a zero-auth remote MCP server in the Official MCP Registry.
+    metrics: "48,902 FOIA loans · CC0 + MCP"
     url: https://sbadealcheck.com
     repo: https://github.com/SohaibAli9/sba-acquisition-data
     mcp_repo: https://github.com/SohaibAli9/sba-deal-check-mcp
