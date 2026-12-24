@@ -302,6 +302,28 @@ research:
     github_readme: true
     accent: "#f472b6"
 
+  - slug: dr4kit
+    title: "dr4kit: Gaia DR4 Parallax Covariance & Budgets"
+    blurb: "Offline Python library for Gaia DR4 parallax bias decomposition, exact tiled sky-pattern covariance, and combined error budgets."
+    venue: Gaia DR4 Astrometry · Lindegren et al. (2026)
+    status: v0.1.0 + Zenodo DOI
+    year: "2026"
+    summary: >
+      Offline NumPy and SciPy package implementing Gaia DR4 parallax bias evaluation
+      (A48_CY31 and A48_HX30), Shapley allocation across spherical-harmonic terms, exact
+      tiled residual sky-pattern covariance propagation from Lindegren et al. (2026)
+      Appendix E, and combined statistical plus systematic error budgets. Tested against
+      ESA reference rows and dense covariance matrices, archived on Zenodo.
+    metrics: "v0.1.0 · exact tiled E.14 covariance · Zenodo DOI"
+    url: https://github.com/SohaibAli9/dr4kit
+    repo: https://github.com/SohaibAli9/dr4kit
+    upstream_links:
+      - label: "Zenodo DOI"
+        url: https://doi.org/10.5281/zenodo.25577169
+    featured: false
+    github_readme: false
+    accent: "#38bdf8"
+
   - slug: actubench-audit
     title: ActuBench LLM Judge Audit
     blurb: "Audit showing an LLM judge passed hedged wrong answers 11 of 12 times, and the two-sentence fix."
@@ -387,6 +409,7 @@ shortlinks:
   qaoa: https://github.com/SohaibAli9/a59-qaoa-finite-size
   lean: https://github.com/SohaibAli9/math-research
   liftcert: https://github.com/SohaibAli9/liftcert
+  dr4kit: https://github.com/SohaibAli9/dr4kit
   fundtax: https://fundtaxcheck.com
   sba: https://sbadealcheck.com
   eval: https://github.com/SohaibAli9/doc-ai-eval-harness

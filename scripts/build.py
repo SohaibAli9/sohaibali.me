@@ -40,6 +40,7 @@ FORBIDDEN = ("\u2013", "\u2014")
 PROPER = ("Open Quantum Problems", "Kourovka Notebook", "Kourovka", "Palomar Registry", "Palomar",
           "Terence Tao", "Unitary Foundation", "HiGHS", "MILP", "CPM", "qLDPC", "LiftCert",
           "Lean 4", "Official MCP Registry", "Olympus Labs", "Strategic Systems International",
+          "Gaia", "Zenodo", "Lindegren", "Shapley",
           "Word", "PDF", "Python", "NumPy", "SciPy")
 
 
